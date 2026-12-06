@@ -71,6 +71,20 @@ describe('mensajes de error con diagnóstico', () => {
     expect(diagnostico.listar()).toEqual([]);
   });
 
+  it('solo el 403 con código de negocio indica reasignación', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => respuesta(403, {
+      codigo: 'TAREA_REASIGNADA', mensaje: 'Esta tarea fue reasignada. Ya no se encuentra asignada a tu cuenta.',
+    })));
+    const reasignada = await capturar(servicioHttp.obtener('/tecnico/tareas/caso-1'));
+    expect(reasignada.codigo).toBe('TAREA_REASIGNADA');
+    expect(reasignada.message).toBe('Esta tarea fue reasignada. Ya no se encuentra asignada a tu cuenta.');
+
+    vi.stubGlobal('fetch', vi.fn(async () => respuesta(403, { mensaje: 'Sin acceso.' })));
+    const generico = await capturar(servicioHttp.obtener('/tecnico/tareas/otro'));
+    expect(generico.codigo).toBeNull();
+    expect(generico.message).toBe('No tienes permiso para realizar esta acción.');
+  });
+
   it('el mensaje controlado del servidor se conserva y se le añade el código', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url) => (String(url).endsWith('/sesion/csrf')
       ? respuesta(200, { token: 'abc' })

@@ -50,6 +50,22 @@ it('permite crear usuarios internos con un correo completo', async () => {
   }));
 });
 
+it.each([
+  ['Clave1', 'Otra12', 'Las contraseñas no coinciden.'],
+  ['Corta', 'Corta', 'La contraseña debe tener al menos 8 caracteres.'],
+])('avisa en español antes de crear un usuario con contraseñas inválidas', async (clave, confirmacion, aviso) => {
+  render(<UsuariosAdministrador />);
+  await screen.findByLabelText('Correo');
+  fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Técnico de prueba' } });
+  fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'tecnico@example.com' } });
+  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: clave } });
+  fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: confirmacion } });
+  fireEvent.change(screen.getByLabelText('Rol interno'), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Crear usuario' }));
+  expect(screen.getByRole('status').textContent).toBe(aviso);
+  expect(servicios.crearUsuario).not.toHaveBeenCalled();
+});
+
 it('abre el formulario de restablecimiento en un diálogo visible', async () => {
   servicios.usuarios.mockResolvedValue({
     data: [{ id: 7, nombre: 'Operador de prueba', correo: 'operador@gmail.com',

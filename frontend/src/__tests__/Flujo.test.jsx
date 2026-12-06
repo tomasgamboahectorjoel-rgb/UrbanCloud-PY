@@ -96,6 +96,20 @@ describe('flujo visual conectado', () => {
     expect(screen.queryByText(aviso)).toBeNull();
   });
 
+  it('rechaza una descripción de espacios antes de enviar el reporte', async () => {
+    montar('/ciudadano/nuevo', <NuevoReporte />);
+    await screen.findByText('Datos de la incidencia');
+    fireEvent.change(screen.getByLabelText('¿Qué ocurrió? *'), { target: { value: 'Poste apagado' } });
+    fireEvent.change(screen.getByLabelText('Describe el problema *'), { target: { value: ' '.repeat(20) } });
+    fireEvent.change(screen.getByLabelText('Distrito *'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Dirección o referencia *'), { target: { value: 'Av. Principal' } });
+    fireEvent.change(screen.getByLabelText(/Fotografía \*/), { target: { files: [new File(['foto'], 'poste.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.submit(screen.getByRole('button', { name: 'Analizar y enviar' }).closest('form'));
+    expect(screen.getByText('Escribe al menos 15 caracteres de texto en la descripción, sin contar espacios.')).toBeTruthy();
+    expect(servicios.crearReporte).not.toHaveBeenCalled();
+  });
+
   it('envía el reporte con foto y ubicación y muestra el destino del código', async () => {
     servicios.crearReporte.mockResolvedValue({ id: 'caso-1', codigo: 'URB-2026-0001' });
     montar('/ciudadano/nuevo', <NuevoReporte />, '/ciudadano/reportes/:id');
@@ -248,5 +262,96 @@ describe('flujo visual conectado', () => {
     expect(screen.getByText('Impedimento registrado correctamente. La tarea pasó al historial.')).toBeTruthy();
     expect(servicios.actualizarTarea.mock.calls[0][1].get('accion')).toBe('impedido');
     expect(servicios.detalleTecnico).toHaveBeenCalledTimes(1);
+  });
+
+  it('oculta el detalle reasignado al recargar y vuelve a Mis tareas', async () => {
+    servicios.detalleTecnico.mockRejectedValue(Object.assign(new Error('Tarea reasignada'), {
+      estado: 403, codigo: 'TAREA_REASIGNADA',
+    }));
+    montar('/tecnico/tareas/:id', <DetalleTecnico />, '/tecnico');
+    await screen.findByText('Esta tarea fue reasignada. Ya no se encuentra asignada a tu cuenta.');
+    expect(screen.queryByRole('heading', { name: 'Registrar avance' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a Mis tareas' }));
+    expect(screen.getByText('Destino del reporte')).toBeTruthy();
+  });
+
+  it('bloquea el formulario cuando la tarea se reasigna durante el envío', async () => {
+    servicios.detalleTecnico.mockResolvedValue({ ...incidencia, estado: 'Asignado' });
+    servicios.actualizarTarea.mockRejectedValue(Object.assign(new Error('Tarea reasignada'), {
+      estado: 403, codigo: 'TAREA_REASIGNADA',
+    }));
+    montar('/tecnico/tareas/:id', <DetalleTecnico />);
+    await screen.findByRole('heading', { name: 'Registrar avance' });
+    fireEvent.change(screen.getByLabelText('Comentario *'), { target: { value: 'Avance válido de prueba.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar avance' }));
+    await screen.findByText('Esta tarea fue reasignada. Ya no se encuentra asignada a tu cuenta.');
+    expect(screen.queryByRole('heading', { name: 'Registrar avance' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Registrar avance' })).toBeNull();
+  });
+
+  it('un 403 ajeno a la reasignación conserva su error genérico', async () => {
+    servicios.detalleTecnico.mockRejectedValue(Object.assign(new Error('No tienes permiso para realizar esta acción.'), {
+      estado: 403,
+    }));
+    montar('/tecnico/tareas/:id', <DetalleTecnico />);
+    await screen.findByText('No tienes permiso para realizar esta acción.');
+    expect(screen.queryByRole('button', { name: 'Volver a Mis tareas' })).toBeNull();
+  });
+
+  it('tras asignar vuelve a lectura y permite una reasignación explícita posterior', async () => {
+    const tecnicos = [
+      { id: 8, nombre: 'Técnico inicial', asignaciones_activas: 0 },
+      { id: 9, nombre: 'Técnico nuevo', asignaciones_activas: 0 },
+    ];
+    servicios.detalleSupervisor.mockResolvedValueOnce({
+      incidencia: { ...incidencia, estado: 'Derivado', asignaciones: [] },
+      tecnicos_compatibles: tecnicos,
+    }).mockResolvedValue({
+      incidencia: { ...incidencia, estado: 'Asignado', asignaciones: [{ tecnico_id: 8, activa: true }] },
+      tecnicos_compatibles: tecnicos,
+    });
+    servicios.asignar.mockResolvedValue({ estado: 'Asignado' });
+    montar('/supervisor/incidencias/:id', <DetalleSupervisor />);
+    await screen.findByRole('heading', { name: 'Asignar técnico' });
+    fireEvent.change(screen.getByLabelText('Técnico compatible'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar asignación' }));
+    await screen.findByText('Técnico asignado correctamente.');
+    expect(screen.queryByRole('button', { name: 'Confirmar asignación' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reasignar técnico' }));
+    expect(screen.getByRole('option', { name: /Técnico inicial.*responsable actual/ }).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Técnico compatible'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar asignación' }));
+    await waitFor(() => expect(servicios.asignar).toHaveBeenCalledTimes(2));
+    expect(servicios.asignar.mock.calls[0][1]).toMatchObject({ tecnico_id: 8, responsable_actual_id: null });
+    expect(servicios.asignar.mock.calls[1][1]).toMatchObject({ tecnico_id: 9, responsable_actual_id: 8 });
+  });
+
+  it('bloquea el doble envío y refresca tras un conflicto entre supervisores', async () => {
+    const tecnicos = [
+      { id: 8, nombre: 'Técnico inicial', asignaciones_activas: 1 },
+      { id: 9, nombre: 'Técnico nuevo', asignaciones_activas: 0 },
+    ];
+    servicios.detalleSupervisor.mockResolvedValueOnce({
+      incidencia: { ...incidencia, estado: 'Asignado', asignaciones: [{ tecnico_id: 8, activa: true }] },
+      tecnicos_compatibles: tecnicos,
+    }).mockResolvedValue({
+      incidencia: { ...incidencia, estado: 'Asignado', asignaciones: [{ tecnico_id: 9, activa: true }] },
+      tecnicos_compatibles: tecnicos,
+    });
+    let rechazar;
+    servicios.asignar.mockImplementation(() => new Promise((_, reject) => { rechazar = reject; }));
+    montar('/supervisor/incidencias/:id', <DetalleSupervisor />);
+    await screen.findByRole('button', { name: 'Reasignar técnico' });
+    fireEvent.click(screen.getByRole('button', { name: 'Reasignar técnico' }));
+    fireEvent.change(screen.getByLabelText('Técnico compatible'), { target: { value: '9' } });
+    const formulario = screen.getByRole('button', { name: 'Confirmar asignación' }).closest('form');
+    fireEvent.submit(formulario);
+    fireEvent.submit(formulario);
+    expect(servicios.asignar).toHaveBeenCalledTimes(1);
+    rechazar(Object.assign(new Error('La asignación cambió. Actualiza el detalle antes de decidir.'), { estado: 409 }));
+    await waitFor(() => expect(servicios.detalleSupervisor).toHaveBeenCalledTimes(2));
+    await screen.findByRole('button', { name: 'Reasignar técnico' });
+    expect(screen.getByText('La asignación cambió. Actualiza el detalle antes de decidir.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Confirmar asignación' })).toBeNull();
   });
 });

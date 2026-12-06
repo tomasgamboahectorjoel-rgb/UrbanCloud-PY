@@ -30,13 +30,16 @@ export function PanelTecnico({ historial = false }) {
 export function DetalleTecnico() {
   const { id } = useParams();
   const navegar = useNavigate();
-  const { datos, cargando, error, recargar } = usarDatos(() => servicioDatos.detalleTecnico(id), [id]);
+  const { datos, cargando, error, codigoError, recargar } = usarDatos(() => servicioDatos.detalleTecnico(id), [id]);
   const [accion, establecerAccion] = useState('en_camino');
   const [comentario, establecerComentario] = useState('');
   const [foto, establecerFoto] = useState(null);
   const [tipo, establecerTipo] = useState('ATENCION');
   const [mensaje, establecerMensaje] = useState('');
   const [enviando, establecerEnviando] = useState(false);
+  const [reasignada, establecerReasignada] = useState(false);
+
+  useEffect(() => { establecerReasignada(false); }, [id]);
 
   async function registrar(evento) {
     evento.preventDefault(); establecerEnviando(true); establecerMensaje('');
@@ -53,7 +56,12 @@ export function DetalleTecnico() {
       }
       establecerMensaje('Avance registrado correctamente.'); establecerComentario(''); establecerFoto(null);
       recargar();
-    } catch (fallo) { establecerMensaje(fallo.message); }
+    } catch (fallo) {
+      if (fallo.codigo === 'TAREA_REASIGNADA') {
+        establecerReasignada(true);
+        establecerFoto(null);
+      } else establecerMensaje(fallo.message);
+    }
     finally { establecerEnviando(false); }
   }
 
@@ -65,6 +73,14 @@ export function DetalleTecnico() {
   useEffect(() => {
     if (datos?.estado === 'En atención') establecerAccion('atendido');
   }, [datos?.estado]);
+
+  if (reasignada || codigoError === 'TAREA_REASIGNADA') {
+    return <><Encabezado seccion="PERSONAL TÉCNICO" titulo="Detalle de tarea" />
+      <div className="estado-panel" role="alert">
+        <p>Esta tarea fue reasignada. Ya no se encuentra asignada a tu cuenta.</p>
+        <button className="btn btn-secondary" onClick={() => navegar('/tecnico')}>Volver a Mis tareas</button>
+      </div></>;
+  }
 
   return <><Encabezado seccion="PERSONAL TÉCNICO" titulo="Detalle de tarea"
     accion={<button className="btn btn-secondary" onClick={() => navegar(-1)}>Volver</button>} />
