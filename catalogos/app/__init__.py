@@ -1,0 +1,1 @@
+"""Servicio independiente de catálogos."""

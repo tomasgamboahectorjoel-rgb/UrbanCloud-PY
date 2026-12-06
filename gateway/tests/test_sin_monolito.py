@@ -1,0 +1,67 @@
+"""El modo de Fase 8 enruta cada contrato sin recurrir al monolito."""
+
+import httpx
+import pytest
+from fastapi import FastAPI, Request
+from fastapi.testclient import TestClient
+
+from app.configuracion import Configuracion
+from app.main import crear_app
+
+
+@pytest.fixture
+def cliente():
+    destinos = FastAPI()
+
+    @destinos.api_route("/{ruta:path}", methods=["GET", "POST", "PATCH"])
+    async def eco(ruta: str, solicitud: Request):
+        return {
+            "origen": solicitud.headers.get("host", "").split(":")[0],
+            "ruta": ruta,
+            "metodo": solicitud.method,
+            "cookie": solicitud.headers.get("cookie"),
+            "csrf": solicitud.headers.get("x-csrf-token"),
+        }
+
+    config = Configuracion(
+        1, 1,
+        catalogos_url="http://catalogos:8002",
+        notificaciones_url="http://notificaciones:8003",
+        auditoria_url="http://auditoria:8004",
+        evidencias_url="http://evidencias:8005",
+        identidad_url="http://identidad:8006",
+        incidencias_url="http://incidencias:8007",
+        flujo_url="http://flujo:8008",
+    )
+    with TestClient(crear_app(config, httpx.ASGITransport(app=destinos))) as sesion:
+        yield sesion
+
+
+@pytest.mark.parametrize(("metodo", "ruta", "origen"), [
+    ("GET", "/panel/resumen", "flujo"),
+    ("GET", "/administracion/configuracion", "catalogos"),
+    ("PATCH", "/administracion/configuracion", "catalogos"),
+    ("GET", "/catalogos", "catalogos"),
+    ("GET", "/notificaciones", "notificaciones"),
+    ("GET", "/administracion/auditoria", "auditoria"),
+    ("GET", "/dashboard", "identidad"),
+    ("POST", "/login", "identidad"),
+    ("GET", "/incidencias", "incidencias"),
+    ("POST", "/operacion/incidencias/uno/revisar", "incidencias"),
+    ("GET", "/operacion/incidencias", "flujo"),
+    ("GET", "/incidencias/00000000-0000-0000-0000-000000000001/evidencias/00000000-0000-0000-0000-000000000002", "evidencias"),
+])
+def test_enrutamiento_sin_monolito(cliente, metodo, ruta, origen):
+    respuesta = cliente.request(
+        metodo, ruta,
+        headers={"Cookie": "uc_access=ejemplo", "X-CSRF-TOKEN": "csrf"},
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.json()["origen"] == origen
+    assert respuesta.json()["cookie"] == "uc_access=ejemplo"
+    assert respuesta.json()["csrf"] == "csrf"
+
+
+def test_ruta_desconocida_devuelve_404(cliente):
+    respuesta = cliente.get("/ruta-desconocida")
+    assert respuesta.status_code == 404

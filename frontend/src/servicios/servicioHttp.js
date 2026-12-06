@@ -7,11 +7,12 @@ let renovacionPendiente = null;
 const MENSAJE_GENERICO = 'No se pudo completar la solicitud.';
 
 export class ErrorSolicitud extends Error {
-  constructor(mensaje, estado, errores = {}) {
+  constructor(mensaje, estado, errores = {}, codigo = null) {
     super(mensaje);
     this.name = 'ErrorSolicitud';
     this.estado = estado;
     this.errores = errores;
+    this.codigo = codigo;
   }
 }
 
@@ -19,7 +20,9 @@ function mensajeError(estado, datos) {
   if (estado === 503 && datos?.mensaje) return datos.mensaje;
   if (estado >= 500) return 'El servidor no pudo completar la solicitud. Inténtalo de nuevo.';
   if (estado === 401 || estado === 419) return 'Tu sesión terminó. Inicia sesión nuevamente.';
-  if (estado === 403) return 'No tienes permiso para realizar esta acción.';
+  if (estado === 403) return datos?.codigo === 'TAREA_REASIGNADA'
+    ? 'Esta tarea fue reasignada. Ya no se encuentra asignada a tu cuenta.'
+    : 'No tienes permiso para realizar esta acción.';
   if (estado === 404) return 'No encontramos lo que buscas.';
   const primero = Object.values(datos?.errors || {})[0];
   const mensaje = primero?.[0] || datos?.mensaje || datos?.message;
@@ -123,7 +126,7 @@ async function enviar(ruta, { metodo = 'GET', datos, archivo = false } = {}) {
       });
       mensaje += diagnostico.etiqueta(respuesta.status, ruta);
     }
-    throw new ErrorSolicitud(mensaje, respuesta.status, contenido.errors || {});
+    throw new ErrorSolicitud(mensaje, respuesta.status, contenido.errors || {}, contenido.codigo);
   }
   if (archivo) return respuesta.blob();
   return respuesta.status === 204 ? null : respuesta.json();

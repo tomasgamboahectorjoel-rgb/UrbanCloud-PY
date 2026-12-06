@@ -124,9 +124,14 @@ export function NuevoReporte() {
   async function enviar(evento) {
     evento.preventDefault();
     establecerMensaje('');
+    const descripcion = formulario.descripcion.trim();
+    if (descripcion.replace(/\s/g, '').length < 15) {
+      establecerMensaje('Escribe al menos 15 caracteres de texto en la descripción, sin contar espacios.');
+      return;
+    }
     establecerFase('Analizando…');
     const datos = new FormData();
-    Object.entries(formulario).forEach(([clave, valor]) => datos.append(clave, valor));
+    Object.entries({ ...formulario, descripcion }).forEach(([clave, valor]) => datos.append(clave, valor));
     if (ubicacion) { datos.append('latitud', ubicacion[0]); datos.append('longitud', ubicacion[1]); }
     datos.append('fotografia', fotografia);
     try {
@@ -145,7 +150,7 @@ export function NuevoReporte() {
         <form className="formulario" onSubmit={enviar}>
           <label className="campo"><span>¿Qué ocurrió? *</span><input required maxLength={90} value={formulario.titulo}
             onChange={(evento) => { establecerFormulario({ ...formulario, titulo: evento.target.value }); establecerResultadoBusqueda(''); }} placeholder="Ej. Poste de luz apagado" /></label>
-          <label className="campo"><span>Describe el problema *</span><textarea required minLength={15} maxLength={800}
+          <label className="campo"><span>Describe el problema *</span><textarea required maxLength={800}
             value={formulario.descripcion} onChange={(evento) => establecerFormulario({ ...formulario, descripcion: evento.target.value })}
             placeholder="¿Qué observaste?" /></label>
           <div className="formulario-dos"><label className="campo"><span>Distrito *</span><select required value={formulario.distrito_id}

@@ -35,7 +35,17 @@ function FormularioUsuario({ catalogos, alCompletar }) {
   const [enviando, establecerEnviando] = useState(false);
   const rol = catalogos.roles.find((item) => String(item.id) === datos.rol_id)?.nombre;
   async function enviar(evento) {
-    evento.preventDefault(); establecerError(''); establecerEnviando(true);
+    evento.preventDefault();
+    establecerError('');
+    if (datos.password !== datos.password_confirmation) {
+      establecerError('Las contraseñas no coinciden.');
+      return;
+    }
+    if (datos.password.length < 8) {
+      establecerError('La contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    establecerEnviando(true);
     try {
       await servicioDatos.crearUsuario({ ...datos, email: datos.email.trim().toLowerCase(),
         rol_id: Number(datos.rol_id),

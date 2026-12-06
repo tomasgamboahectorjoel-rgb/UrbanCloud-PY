@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => ({
     port: 5173,
     proxy: {
       '/api': {
-        target: loadEnv(mode, process.cwd(), '').FASTAPI_URL || 'http://127.0.0.1:8000',
+        target: loadEnv(mode, process.cwd(), '').FASTAPI_URL || 'http://127.0.0.1:8001',
         changeOrigin: true,
         rewrite: (ruta) => ruta.replace(/^\/api/, ''),
       },

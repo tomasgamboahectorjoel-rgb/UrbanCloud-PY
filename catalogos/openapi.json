@@ -1,0 +1,150 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "UrbanCloud AI - Catálogos",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Operación"
+        ],
+        "summary": "Salud",
+        "operationId": "salud_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalogos": {
+      "get": {
+        "tags": [
+          "Catálogos"
+        ],
+        "summary": "Listar",
+        "operationId": "listar_catalogos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalogos"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Catalogos": {
+        "properties": {
+          "distritos": {
+            "items": {
+              "$ref": "#/components/schemas/Elemento"
+            },
+            "type": "array",
+            "title": "Distritos"
+          },
+          "categorias": {
+            "items": {
+              "$ref": "#/components/schemas/Elemento"
+            },
+            "type": "array",
+            "title": "Categorias"
+          },
+          "prioridades": {
+            "items": {
+              "$ref": "#/components/schemas/Prioridad"
+            },
+            "type": "array",
+            "title": "Prioridades"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/Elemento"
+            },
+            "type": "array",
+            "title": "Areas"
+          },
+          "estados": {
+            "items": {
+              "$ref": "#/components/schemas/Elemento"
+            },
+            "type": "array",
+            "title": "Estados"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/Elemento"
+            },
+            "type": "array",
+            "title": "Roles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distritos",
+          "categorias",
+          "prioridades",
+          "areas",
+          "estados",
+          "roles"
+        ],
+        "title": "Catalogos"
+      },
+      "Elemento": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "title": "Elemento"
+      },
+      "Prioridad": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "nivel": {
+            "type": "integer",
+            "title": "Nivel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "nivel"
+        ],
+        "title": "Prioridad"
+      }
+    }
+  }
+}
