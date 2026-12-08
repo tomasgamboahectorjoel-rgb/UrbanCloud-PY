@@ -21,6 +21,13 @@ _areas = {"ALUMBRADO_PUBLICO": "Alumbrado público", "MANTENIMIENTO": "Mantenimi
           "VIAS_Y_OBRAS": "Vías y obras"}
 
 
+def _modelo(valor: object) -> str | None:
+    """Nombre del modelo que respondió, solo informativo."""
+    if isinstance(valor, str) and re.fullmatch(r"[A-Za-z0-9._-]{1,60}", valor):
+        return valor
+    return None
+
+
 def normalizar(respuesta: object) -> dict:
     if not isinstance(respuesta, dict) or "error" in respuesta:
         raise ErrorIntegracionIA
@@ -41,22 +48,28 @@ def normalizar(respuesta: object) -> dict:
         return {"valido": True, "categoria": _categorias[respuesta["categoria"]],
                 "prioridad": _prioridades[respuesta["prioridad"]],
                 "areaResponsable": _areas[respuesta["areaResponsable"]],
-                "confianza": float(confianza)}
+                "confianza": float(confianza),
+                "modelo": _modelo(respuesta.get("modelo"))}
     except (KeyError, TypeError, ValueError):
         raise ErrorIntegracionIA from None
 
 
-def analizar(imagen: bytes, titulo: str, descripcion: str) -> dict:
+def analizar(imagen: bytes, titulo: str, descripcion: str, nivel: str | None = None) -> dict:
     config = ajustes()
     if not config.analisis_ia_url.startswith("https://"):
         raise ErrorIntegracionIA
     cuerpo = {"imagen": base64.b64encode(imagen).decode("ascii"),
               "titulo": titulo, "descripcion": descripcion}
+    if nivel:
+        cuerpo["nivel"] = nivel
+    cabeceras = {"Accept": "application/json"}
+    if config.analisis_ia_clave:
+        cabeceras["x-urbancloud-key"] = config.analisis_ia_clave
     for intento in range(config.analisis_ia_reintentos + 1):
         try:
             with httpx.Client(timeout=config.analisis_ia_timeout, follow_redirects=False) as cliente:
                 respuesta = cliente.post(config.analisis_ia_url, json=cuerpo,
-                                        headers={"Accept": "application/json"})
+                                        headers=cabeceras)
         except httpx.RequestError:
             if intento >= config.analisis_ia_reintentos:
                 raise ErrorIntegracionIA from None

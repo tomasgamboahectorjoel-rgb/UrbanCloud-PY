@@ -14,8 +14,10 @@ from app.modelos.dominio import (
     HistorialEstadoIncidencia, Incidencia, Prioridad, Usuario, ValidacionReporte,
     ahora,
 )
+from app.configuracion.ajustes import ajustes
 from app.servicios.almacenamiento import almacenamiento
 from app.servicios.ia import ErrorIntegracionIA, analizar
+from app.servicios import planes
 from app.servicios.idempotencia import preparar, registrar
 from app.servicios.notificaciones import notificar_evento
 
@@ -54,6 +56,15 @@ def _codigo_siguiente(db: Session) -> str:
     return f"URB-{anio}-{ultimo + 1:04d}"
 
 
+def _limitar_envios(db: Session, ciudadano_id: int) -> None:
+    """Freno anti abuso, igual en todos los planes: envíos analizados por ciudadano en la última hora."""
+    enviados = db.scalar(select(func.count()).select_from(ValidacionReporte).where(
+        ValidacionReporte.ciudadano_id == ciudadano_id,
+        ValidacionReporte.created_at >= ahora() - timedelta(hours=1)))
+    if enviados >= ajustes().reportes_por_hora:
+        raise HTTPException(429, "Has enviado muchos reportes en poco tiempo. Inténtalo de nuevo en un rato.")
+
+
 def crear_reporte(db: Session, ciudadano: Usuario, datos: dict, foto: bytes, mime: str,
                   analizar_ia=None, clave_idempotencia: str | None = None) -> tuple[dict, int]:
     analizar_ia = analizar_ia or analizar
@@ -65,11 +76,15 @@ def crear_reporte(db: Session, ciudadano: Usuario, datos: dict, foto: bytes, mim
     distrito = db.get(Distrito, datos["distrito_id"])
     if distrito is None or not distrito.activo:
         raise HTTPException(422, "Selecciona un distrito válido.")
+    if not planes.distrito_habilitado(distrito.id):
+        raise HTTPException(422, "Por ahora no se reciben reportes de este distrito.")
+    _limitar_envios(db, ciudadano.id)
     ruta = f"reportes/{ahora():%Y/%m}/{uuid.uuid4()}.{extension}"
     disco = almacenamiento()
     disco.guardar(ruta, foto, mime)
     try:
-        respuesta = analizar_ia(foto, datos["titulo"], datos["descripcion"])
+        respuesta = analizar_ia(foto, datos["titulo"], datos["descripcion"], planes.nivel_ia())
+        planes.registrar_uso()
         if not respuesta["valido"]:
             db.add(ValidacionReporte(ciudadano_id=ciudadano.id, incidencia_id=None,
                                      titulo=datos["titulo"], descripcion=datos["descripcion"],

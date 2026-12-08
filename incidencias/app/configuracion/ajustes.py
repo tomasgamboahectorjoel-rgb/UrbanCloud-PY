@@ -19,6 +19,11 @@ class Ajustes(BaseModel):
     analisis_ia_url: str = "https://clasificador-incidencias-urbanas.vercel.app/api/clasificar"
     analisis_ia_timeout: int = Field(default=20, ge=1, le=60)
     analisis_ia_reintentos: int = Field(default=1, ge=0, le=1)
+    # Clave opcional que el clasificador exige cuando tiene INTERNAL_API_KEY configurada.
+    analisis_ia_clave: str = ""
+    suscripciones_url: str = ""
+    # Envíos que un ciudadano puede hacer por hora, igual en todos los planes (anti abuso).
+    reportes_por_hora: int = Field(default=10, ge=1, le=1000)
     secret_key: str = _secreto_desarrollo
     storage_backend: str = "local"
     storage_root: str = "./storage"
