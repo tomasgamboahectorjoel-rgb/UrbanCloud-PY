@@ -28,6 +28,8 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:?Falta RESEND_API_KEY}
       EMAIL_FROM: ${EMAIL_FROM:?Falta EMAIL_FROM}
       PUBLIC_FRONTEND_URL: ${PUBLIC_FRONTEND_URL:?Falta PUBLIC_FRONTEND_URL}
+      SUSCRIPCIONES_URL: http://suscripciones:8009
+      EVENTOS_TOKEN: ${EVENTOS_TOKEN:-}
 
   catalogos:
     <<: *python
@@ -36,6 +38,8 @@ services:
       PORT: "8002"
       DATABASE_URL: ${UC_CATALOGOS_DATABASE_URL:?Falta UC_CATALOGOS_DATABASE_URL}
       IDENTIDAD_URL: http://identidad:8006
+      SUSCRIPCIONES_URL: http://suscripciones:8009
+      EVENTOS_TOKEN: ${EVENTOS_TOKEN:-}
     depends_on:
       identidad:
         condition: service_healthy
@@ -60,6 +64,7 @@ services:
       DATABASE_URL: ${UC_AUDITORIA_DATABASE_URL:?Falta UC_AUDITORIA_DATABASE_URL}
       EVENTOS_TOKEN: ${EVENTOS_TOKEN:-}
       IDENTIDAD_URL: http://identidad:8006
+      SUSCRIPCIONES_URL: http://suscripciones:8009
     depends_on:
       identidad:
         condition: service_healthy
@@ -81,6 +86,8 @@ services:
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?Falta AWS_SECRET_ACCESS_KEY}
       AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:?Falta AWS_DEFAULT_REGION}
       ANALISIS_IA_URL: ${ANALISIS_IA_URL:?Falta ANALISIS_IA_URL}
+      ANALISIS_IA_CLAVE: ${ANALISIS_IA_CLAVE:-}
+      SUSCRIPCIONES_URL: http://suscripciones:8009
       EVIDENCIAS_TOKEN: ${EVIDENCIAS_TOKEN:?Falta EVIDENCIAS_TOKEN}
       EVENTOS_TOKEN: ${EVENTOS_TOKEN:-}
       EVENTOS_ASINCRONOS: ${EVENTOS_ASINCRONOS:-false}
@@ -99,6 +106,21 @@ services:
       PUBLIC_FRONTEND_URL: ${PUBLIC_FRONTEND_URL:?Falta PUBLIC_FRONTEND_URL}
       STORAGE_BACKEND: s3
       S3_BUCKET: ${S3_BUCKET:?Falta S3_BUCKET}
+      SUSCRIPCIONES_URL: http://suscripciones:8009
+      EVENTOS_TOKEN: ${EVENTOS_TOKEN:-}
+
+  suscripciones:
+    <<: *python
+    build: ./suscripciones
+    environment:
+      PORT: "8009"
+      DATABASE_URL: ${UC_SUSCRIPCIONES_DATABASE_URL:?Falta UC_SUSCRIPCIONES_DATABASE_URL}
+      IDENTIDAD_URL: http://identidad:8006
+      AUDITORIA_URL: http://auditoria:8004
+      EVENTOS_TOKEN: ${EVENTOS_TOKEN:-}
+    depends_on:
+      identidad:
+        condition: service_healthy
 
   evidencias:
     <<: *python
@@ -130,6 +152,7 @@ services:
       IDENTIDAD_URL: http://identidad:8006
       INCIDENCIAS_URL: http://incidencias:8007
       FLUJO_URL: http://asignaciones_flujo:8008
+      SUSCRIPCIONES_URL: http://suscripciones:8009
       GATEWAY_TIMEOUT_CONEXION: "5"
       GATEWAY_TIMEOUT_LECTURA: "30"
     depends_on:
@@ -146,6 +169,8 @@ services:
       asignaciones_flujo:
         condition: service_healthy
       evidencias:
+        condition: service_healthy
+      suscripciones:
         condition: service_healthy
     healthcheck:
       test:

@@ -1,17 +1,17 @@
 # UrbanCloud AI — microservicios
 
-Frontend React/Vite, Gateway y siete servicios FastAPI sobre un Supabase nuevo (24 tablas, seis esquemas, siete roles SQL). Las fotos se almacenan en un bucket privado de Supabase Storage; la clasificación IA utiliza la API externa existente.
+Frontend React/Vite, Gateway y ocho servicios FastAPI sobre un Supabase nuevo (seis esquemas base más `uc_suscripciones` para los planes, y un rol SQL por servicio). Las fotos se almacenan en un bucket privado de Supabase Storage; la clasificación IA utiliza la API externa existente.
 
 ## Inicio local
 
 1. Clona el repositorio y entra en la raíz. Instala Python 3.12, Node 22 y pnpm 10.
-2. Copia `.env.example` a `.env` y rellena las siete URL SQL, secretos y S3 **sin añadir el archivo a Git**. Inicializa un Supabase nuevo con [`base_datos/LEEME.md`](base_datos/LEEME.md) y los SQL [`01–06`](base_datos/sql).
+2. Copia `.env.example` a `.env` y rellena las URL SQL (una por servicio, incluida `UC_SUSCRIPCIONES_DATABASE_URL`), secretos y S3 **sin añadir el archivo a Git**. Inicializa un Supabase nuevo con [`base_datos/LEEME.md`](base_datos/LEEME.md) y los SQL [`01–07`](base_datos/sql).
 3. Crea un venv independiente y ejecuta:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r identidad/requirements.txt -r catalogos/requirements.txt -r notificaciones/requirements.txt -r auditoria/requirements.txt -r incidencias/requirements.txt -r asignaciones_flujo/requirements.txt -r evidencias/requirements.txt -r gateway/requirements.txt
+python -m pip install -r identidad/requirements.txt -r catalogos/requirements.txt -r notificaciones/requirements.txt -r auditoria/requirements.txt -r incidencias/requirements.txt -r asignaciones_flujo/requirements.txt -r evidencias/requirements.txt -r suscripciones/requirements.txt -r gateway/requirements.txt
 cd frontend
 pnpm install --frozen-lockfile
 cd ..

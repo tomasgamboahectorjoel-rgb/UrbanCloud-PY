@@ -22,6 +22,7 @@ SERVICIOS = (
     ("incidencias", 8007),
     ("asignaciones_flujo", 8008),
     ("evidencias", 8005),
+    ("suscripciones", 8009),
     ("gateway", 8001),
 )
 URL_AISLADA = {
@@ -31,6 +32,7 @@ URL_AISLADA = {
     "auditoria": "UC_AUDITORIA_DATABASE_URL",
     "incidencias": "UC_INCIDENCIAS_DATABASE_URL",
     "asignaciones_flujo": "UC_FLUJO_DATABASE_URL",
+    "suscripciones": "UC_SUSCRIPCIONES_DATABASE_URL",
     "despachador": "UC_EVENTOS_DATABASE_URL",
 }
 ROL_ESPERADO = {
@@ -40,6 +42,7 @@ ROL_ESPERADO = {
     "auditoria": "uc_auditoria_app",
     "incidencias": "uc_incidencias_app",
     "asignaciones_flujo": "uc_flujo_ro",
+    "suscripciones": "uc_suscripciones_app",
     "despachador": "uc_eventos_worker",
 }
 

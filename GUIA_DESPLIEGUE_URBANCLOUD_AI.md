@@ -15,6 +15,7 @@ flowchart LR
   G --> E[Evidencias :8005]
   G --> R[Incidencias :8007]
   G --> T[Asignaciones/flujo :8008]
+  G --> Su[Suscripciones :8009]
   R -->|HTTPS| IA[Clasificador externo del compañero]
   R -->|S3 privado| S[Supabase Storage: evidencias]
   E -->|S3 privado| S
@@ -39,7 +40,8 @@ flowchart LR
 | Auditoría | `auditoria/Dockerfile` | 8004 | Consulta y recepción de eventos auditables |
 | Evidencias | `evidencias/Dockerfile` | 8005 | Lectura protegida desde bucket privado |
 | Incidencias | `incidencias/Dockerfile` | 8007 | Reportes, foto, IA y acciones de operación |
-| Asignaciones/flujo | `asignaciones_flujo/Dockerfile` | 8008 | Consultas de asignación y seguimiento |
+| Asignaciones/flujo | `asignaciones_flujo/Dockerfile` | 8008 | Consultas de asignación y seguimiento; exportación CSV de incidencias |
+| Suscripciones | `suscripciones/Dockerfile` | 8009 | Planes, plan vigente, distritos habilitados y uso mensual |
 | Despachador, opcional | `incidencias/Dockerfile` | sin HTTP propio | Consumir outbox si se activa `EVENTOS_ASINCRONOS=true` |
 
 Cada servicio HTTP ofrece `GET /health` en su propio puerto. Un 200 de salud indica proceso activo, no garantiza conexión al proveedor externo: verificar dependencias aparte. El puerto 8000 del monolito no participa. La IA es la API externa existente; el Operador conserva la revisión humana de su propuesta.
@@ -60,7 +62,7 @@ Requisitos: Git, Python 3.12, Node 22, pnpm 10, acceso al Supabase nuevo y a los
 Copy-Item .env.example .env
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r identidad/requirements.txt -r catalogos/requirements.txt -r notificaciones/requirements.txt -r auditoria/requirements.txt -r incidencias/requirements.txt -r asignaciones_flujo/requirements.txt -r evidencias/requirements.txt -r gateway/requirements.txt
+python -m pip install -r identidad/requirements.txt -r catalogos/requirements.txt -r notificaciones/requirements.txt -r auditoria/requirements.txt -r incidencias/requirements.txt -r asignaciones_flujo/requirements.txt -r evidencias/requirements.txt -r suscripciones/requirements.txt -r gateway/requirements.txt
 cd frontend
 pnpm install --frozen-lockfile
 pnpm test
@@ -81,6 +83,8 @@ Editar el `.env` privado antes de las dos últimas órdenes: URL administrativas
 | Catálogos | `UC_CATALOGOS_DATABASE_URL`→`DATABASE_URL`, `IDENTIDAD_URL` | gestor de secretos y DNS privado |
 | Incidencias | `UC_INCIDENCIAS_DATABASE_URL`→`DATABASE_URL`, `SECRET_KEY`, IA, `STORAGE_BACKEND=s3`, bucket/S3, `EVIDENCIAS_TOKEN`, `EVENTOS_TOKEN` | gestor de secretos |
 | Asignaciones/flujo | `UC_FLUJO_DATABASE_URL`→`DATABASE_URL`, `SECRET_KEY` compartido | gestor de secretos |
+| Suscripciones | `UC_SUSCRIPCIONES_DATABASE_URL`→`DATABASE_URL`, `IDENTIDAD_URL`, `AUDITORIA_URL`, `EVENTOS_TOKEN` | gestor de secretos |
+| Consumidores del plan (Identidad, Catálogos, Auditoría, Incidencias, Flujo) | `SUSCRIPCIONES_URL`, `EVENTOS_TOKEN`; Incidencias además `ANALISIS_IA_CLAVE` (opcional) | gestor de secretos |
 | Evidencias | `AUTORIZACION_URL`, `EVIDENCIAS_TOKEN`, S3/bucket; sin URL SQL | gestor de secretos |
 | Notificaciones y Auditoría | `UC_NOTIFICACIONES_DATABASE_URL` o `UC_AUDITORIA_DATABASE_URL`→`DATABASE_URL`, `IDENTIDAD_URL`, `EVENTOS_TOKEN` | gestor de secretos |
 | Despachador opcional | `UC_EVENTOS_DATABASE_URL`→`DATABASE_URL`, `EVENTOS_TOKEN`, URL internas | gestor de secretos |

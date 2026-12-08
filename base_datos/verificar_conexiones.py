@@ -17,10 +17,11 @@ ROLES = {
     "UC_NOTIFICACIONES_DATABASE_URL": ("uc_notificaciones_app", "uc_notificaciones.notificaciones_incidencia"),
     "UC_AUDITORIA_DATABASE_URL": ("uc_auditoria_app", "uc_auditoria.auditorias"),
     "UC_EVENTOS_DATABASE_URL": ("uc_eventos_worker", "uc_integracion.eventos_outbox"),
+    "UC_SUSCRIPCIONES_DATABASE_URL": ("uc_suscripciones_app", "uc_suscripciones.planes"),
 }
 ESQUEMAS = (
     "uc_identidad", "uc_catalogos", "uc_incidencias",
-    "uc_notificaciones", "uc_auditoria", "uc_integracion",
+    "uc_notificaciones", "uc_auditoria", "uc_integracion", "uc_suscripciones",
 )
 
 
