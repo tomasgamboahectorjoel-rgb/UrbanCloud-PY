@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -94,7 +95,8 @@ def crear_app(
         if isinstance(_sesion, Response):
             return _sesion
         try:
-            return obtener_catalogos(solicitud.app.state.motor)
+            # Consulta síncrona: se ejecuta en un hilo para no bloquear el bucle de eventos.
+            return await run_in_threadpool(obtener_catalogos, solicitud.app.state.motor)
         except SQLAlchemyError:
             registro.exception("La lectura de catálogos falló.")
             return JSONResponse(
