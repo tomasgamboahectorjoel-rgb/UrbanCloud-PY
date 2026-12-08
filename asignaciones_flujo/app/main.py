@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 
-from app.api import ciudadano, operacion, panel, supervision, tecnico
+from app.api import ciudadano, exportacion, operacion, panel, supervision, tecnico
 from app.configuracion.ajustes import ajustes
 from app.seguridad.sesiones import csrf_valido
 
@@ -68,6 +68,7 @@ def crear_app() -> FastAPI:
                 seleccionadas.routes.append(route)
     api.include_router(seleccionadas)
     api.include_router(panel.router, tags=["Paneles"])
+    api.include_router(exportacion.router, tags=["Exportación"])
 
     return api
 

@@ -39,6 +39,7 @@ class Ajustes(BaseModel):
     evidencias_token: str = ""
     notificaciones_interna_url: str = "http://127.0.0.1:8003"
     auditoria_interna_url: str = "http://127.0.0.1:8004"
+    suscripciones_url: str = ""   # vacío = sin módulo de planes, sin restricciones
 
     @property
     def secure_cookies(self) -> bool:
