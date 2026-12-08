@@ -13,6 +13,8 @@ class Configuracion:
     database_url: str
     identidad_url: str
     timeout_autenticacion: float = 5.0
+    suscripciones_url: str = ""   # vacío = sin módulo de planes, sin restricciones
+    eventos_token: str = ""
 
 
 def origen_http(valor: str, nombre: str) -> str:
@@ -45,4 +47,8 @@ def configurar() -> Configuracion:
     timeout = float(os.getenv("TIMEOUT_AUTENTICACION", "5"))
     if timeout <= 0:
         raise ValueError("TIMEOUT_AUTENTICACION debe ser positivo.")
-    return Configuracion(database_url, identidad_url, timeout)
+    suscripciones = os.getenv("SUSCRIPCIONES_URL", "")
+    if suscripciones:
+        suscripciones = origen_http(suscripciones, "SUSCRIPCIONES_URL")
+    return Configuracion(database_url, identidad_url, timeout, suscripciones,
+                         os.getenv("EVENTOS_TOKEN", ""))

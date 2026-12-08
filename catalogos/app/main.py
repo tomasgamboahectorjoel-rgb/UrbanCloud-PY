@@ -15,6 +15,7 @@ from .configuraciones import ConfiguracionNueva
 from . import configuraciones
 from .consultas import obtener_catalogos
 from .esquemas import Catalogos
+from .planes import ConsultaPlan
 
 registro = logging.getLogger(__name__)
 
@@ -23,6 +24,7 @@ def crear_app(
     configuracion: Configuracion | None = None,
     transporte_autenticacion: httpx.AsyncBaseTransport | None = None,
     motor_bd: Engine | None = None,
+    transporte_planes: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     config = configuracion or configurar()
 
@@ -34,6 +36,8 @@ def crear_app(
             opciones["connect_args"] = {"prepare_threshold": None}
         motor = motor_bd or create_engine(config.database_url, **opciones)
         aplicacion.state.motor = motor
+        aplicacion.state.planes = ConsultaPlan(
+            config.suscripciones_url, config.eventos_token, transporte_planes)
         try:
             async with httpx.AsyncClient(
                 transport=transporte_autenticacion,
@@ -130,9 +134,15 @@ def crear_app(
             raise HTTPException(403, "No tienes permiso para realizar esta acción.")
         return int(usuario["id"])
 
+    async def exigir_configuracion(
+        solicitud: Request, actor: int = Depends(exigir_administrador),
+    ) -> int:
+        await solicitud.app.state.planes.exigir_funcion("configuracion")
+        return actor
+
     @app.get("/administracion/configuracion", tags=["Configuración"])
     def leer_configuracion(solicitud: Request,
-                          _actor: int = Depends(exigir_administrador)):
+                          _actor: int = Depends(exigir_configuracion)):
         try:
             return configuraciones.listar(solicitud.app.state.motor)
         except SQLAlchemyError:
@@ -141,7 +151,7 @@ def crear_app(
 
     @app.patch("/administracion/configuracion", tags=["Configuración"])
     def guardar_configuracion(solicitud: Request, datos: ConfiguracionNueva,
-                             actor: int = Depends(exigir_administrador)):
+                             actor: int = Depends(exigir_configuracion)):
         try:
             return configuraciones.guardar(solicitud.app.state.motor, actor, datos)
         except SQLAlchemyError:
