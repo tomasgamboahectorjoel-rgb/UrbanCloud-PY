@@ -20,6 +20,7 @@ function mensajeError(estado, datos) {
   if (estado === 503 && datos?.mensaje) return datos.mensaje;
   if (estado >= 500) return 'El servidor no pudo completar la solicitud. Inténtalo de nuevo.';
   if (estado === 401 || estado === 419) return 'Tu sesión terminó. Inicia sesión nuevamente.';
+  if (estado === 403 && /^Tu plan actual/.test(datos?.mensaje || '')) return datos.mensaje;
   if (estado === 403) return datos?.codigo === 'TAREA_REASIGNADA'
     ? 'Esta tarea fue reasignada. Ya no se encuentra asignada a tu cuenta.'
     : 'No tienes permiso para realizar esta acción.';
@@ -137,5 +138,6 @@ export const servicioHttp = {
   publicar: (ruta, datos) => enviar(ruta, { metodo: 'POST', datos }),
   cambiar: (ruta, datos) => enviar(ruta, { metodo: 'PATCH', datos }),
   archivo: (ruta) => enviar(new URL(ruta).pathname, { archivo: true }),
+  descargar: (ruta) => enviar(ruta, { archivo: true }),
   limpiarCsrf: () => { tokenCsrf = null; limpiarCacheResiliente(); },
 };

@@ -43,6 +43,10 @@ const emergencias = [
 export function NuevoReporte() {
   const navegar = useNavigate();
   const { datos: catalogos, cargando, error } = usarDatos(servicioDatos.catalogos, []);
+  // Solo se ofrecen los distritos que el plan de la institución tiene habilitados; el servidor lo vuelve a comprobar.
+  const { datos: plan } = usarDatos(servicioDatos.funciones, []);
+  const distritosOfrecidos = catalogos?.distritos?.filter((distrito) =>
+    !Array.isArray(plan?.distritos_habilitados) || plan.distritos_habilitados.includes(distrito.id));
   const [formulario, establecerFormulario] = useState({ titulo: '', descripcion: '', direccion: '', distrito_id: '' });
   const [ubicacion, establecerUbicacion] = useState(null);
   const [ubicacionSolicitada, establecerUbicacionSolicitada] = useState(null);
@@ -155,7 +159,7 @@ export function NuevoReporte() {
             placeholder="¿Qué observaste?" /></label>
           <div className="formulario-dos"><label className="campo"><span>Distrito *</span><select required value={formulario.distrito_id}
             onChange={(evento) => { establecerFormulario({ ...formulario, distrito_id: evento.target.value }); establecerResultadoBusqueda(''); }}>
-            <option value="">Selecciona un distrito</option>{catalogos?.distritos?.map((distrito) =>
+            <option value="">Selecciona un distrito</option>{distritosOfrecidos?.map((distrito) =>
               <option key={distrito.id} value={distrito.id}>{distrito.nombre}</option>)}</select></label>
             <label className="campo"><span>Dirección o referencia *</span><input required maxLength={255} value={formulario.direccion}
               onChange={(evento) => establecerFormulario({ ...formulario, direccion: evento.target.value })} placeholder="Av. Pacífico, frente al parque" /></label></div>

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import {
-  ArrowRightLeft, Bell, CirclePlus, ClipboardList, FileSearch, History,
+  ArrowRightLeft, Bell, CirclePlus, ClipboardList, CreditCard, FileSearch, History,
   House, LayoutDashboard, List, ListChecks, LogOut, Settings, KeyRound,
   TriangleAlert, Users,
 } from 'lucide-react';
@@ -44,6 +44,7 @@ const menus = {
     ['/administrador/usuarios', 'Usuarios y roles', Users],
     ['/administrador/configuracion', 'Configuración', Settings],
     ['/administrador/auditoria', 'Auditoría', FileSearch],
+    ['/administrador/plan', 'Mi plan', CreditCard],
     ['/cuenta', 'Mi cuenta', KeyRound],
     ['/notificaciones', 'Notificaciones', Bell],
   ],

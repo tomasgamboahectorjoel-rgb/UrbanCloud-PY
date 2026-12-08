@@ -6,9 +6,11 @@ import { Paginacion } from '../componentes/Paginacion';
 import { usarDatos } from '../hooks/usarDatos';
 import { servicioDatos } from '../servicios/servicioDatos';
 import { fecha } from '../utilidades/formato';
+import { BotonExportar, FuncionBloqueada, incluye, usarFunciones } from './Planes';
 
 export function PanelAdministrador() {
   const { datos, cargando, error, recargar } = usarDatos(servicioDatos.resumen, []);
+  const funciones = usarFunciones();
   return <><Encabezado seccion="ADMINISTRADOR" titulo="Administración"
     descripcion="Usuarios, configuración y trazabilidad del sistema." />
     <Estado cargando={cargando} error={error} alReintentar={recargar}>
@@ -25,7 +27,14 @@ export function PanelAdministrador() {
         <p className="descripcion">Crea perfiles internos y administra el acceso.</p>
         <Link to="/administrador/usuarios" className="btn btn-primary">Administrar usuarios</Link></section>
         <section className="tarjeta padding"><h2>Auditoría</h2><p className="descripcion">Consulta las decisiones y cambios registrados.</p>
-          <Link to="/administrador/auditoria" className="btn btn-secondary">Ver auditoría</Link></section></div>
+          <Link to="/administrador/auditoria" className="btn btn-secondary">Ver auditoría</Link></section>
+        <section className="tarjeta padding"><h2>Mi plan</h2>
+          <p className="descripcion">{funciones ? `Plan ${funciones.nombre}. ` : ''}Revisa tu plan, el uso del mes y cámbialo cuando lo necesites.</p>
+          <Link to="/administrador/plan" className="btn btn-secondary">Ver mi plan</Link></section>
+        <section className="tarjeta padding"><h2>Exportar incidencias</h2>
+          <p className="descripcion">Descarga las incidencias registradas en un archivo CSV.</p>
+          <BotonExportar funcion="exportar_incidencias" funciones={funciones} archivo="incidencias.csv"
+            etiqueta="Exportar incidencias (CSV)" descargar={servicioDatos.exportarIncidencias} /></section></div>
     </Estado></>;
 }
 
@@ -162,6 +171,15 @@ export function UsuariosAdministrador() {
 }
 
 export function ConfiguracionAdministrador() {
+  const funciones = usarFunciones();
+  if (!incluye(funciones, 'configuracion')) {
+    return <><Encabezado seccion="ADMINISTRADOR" titulo="Configuración" />
+      <FuncionBloqueada funcion="configuracion" titulo="Configuración avanzada" /></>;
+  }
+  return <ConfiguracionDisponible />;
+}
+
+function ConfiguracionDisponible() {
   const { datos, cargando, error, recargar } = usarDatos(servicioDatos.configuracion, []);
   const [valores, establecerValores] = useState(null);
   const [mensaje, establecerMensaje] = useState('');
@@ -190,9 +208,20 @@ export function ConfiguracionAdministrador() {
 }
 
 export function AuditoriaAdministrador() {
+  const funciones = usarFunciones();
+  if (!incluye(funciones, 'auditoria')) {
+    return <><Encabezado seccion="ADMINISTRADOR" titulo="Auditoría" />
+      <FuncionBloqueada funcion="auditoria" titulo="Consulta de auditoría" /></>;
+  }
+  return <AuditoriaDisponible funciones={funciones} />;
+}
+
+function AuditoriaDisponible({ funciones }) {
   const [pagina, establecerPagina] = useState(1);
   const { datos, cargando, error, recargar } = usarDatos(() => servicioDatos.auditoria(pagina), [pagina]);
-  return <><Encabezado seccion="ADMINISTRADOR" titulo="Auditoría" />
+  return <><Encabezado seccion="ADMINISTRADOR" titulo="Auditoría" accion={
+    <BotonExportar funcion="exportar_auditoria" funciones={funciones} archivo="auditoria.csv"
+      etiqueta="Exportar auditoría (CSV)" descargar={servicioDatos.exportarAuditoria} />} />
     <Estado cargando={cargando} error={error} alReintentar={recargar}>
       <div className="tarjeta tabla-contenedor"><table><thead><tr><th>Momento</th><th>Acción</th><th>Responsable</th><th>Incidencia</th><th>Detalle</th></tr></thead>
         <tbody>{datos?.data?.map((item) => <tr key={item.id}><td>{fecha(item.fecha)}</td><td>{item.accion}</td>
