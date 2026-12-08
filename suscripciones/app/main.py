@@ -23,7 +23,6 @@ SERVICIO_NO_DISPONIBLE = "El servidor no está disponible."
 
 class CambioPlan(BaseModel):
     plan: str = Field(min_length=1, max_length=30)
-    distritos_habilitados: list[int] = Field(min_length=1, max_length=20)
 
 
 class Uso(BaseModel):
@@ -109,10 +108,8 @@ def crear_app(config: Configuracion | None = None,
             "carga": {
                 "usuario_id": actor, "incidencia_id": None, "accion": "cambiar_plan",
                 "entidad": "suscripcion", "entidad_id": "1",
-                "valores_anteriores": {"plan": anterior["plan"]["codigo"],
-                                       "distritos": anterior["distritos_habilitados"]},
-                "valores_nuevos": {"plan": nuevo["plan"]["codigo"],
-                                   "distritos": nuevo["distritos_habilitados"]},
+                "valores_anteriores": {"plan": anterior["plan"]["codigo"]},
+                "valores_nuevos": {"plan": nuevo["plan"]["codigo"]},
             },
         }
         try:
@@ -150,15 +147,14 @@ def crear_app(config: Configuracion | None = None,
         """Funciones y límites del plan vigente, para ocultar o bloquear opciones en pantalla."""
         actual = con_base(lambda: repositorios.suscripcion_actual(solicitud.app.state.motor))
         return {"plan": actual["plan"]["codigo"], "nombre": actual["plan"]["nombre"],
-                "funciones": actual["plan"]["funciones"], "limites": actual["plan"]["limites"],
-                "distritos_habilitados": actual["distritos_habilitados"]}
+                "funciones": actual["plan"]["funciones"], "limites": actual["plan"]["limites"]}
 
     @app.patch("/suscripcion", tags=["Suscripción"])
     async def cambiar(solicitud: Request, datos: CambioPlan,
                       admin: dict = Depends(exigir_administrador)):
         # La escritura es síncrona: va a un hilo para no bloquear el bucle de eventos.
         anterior, nuevo = await run_in_threadpool(con_base, lambda: repositorios.cambiar_plan(
-            solicitud.app.state.motor, int(admin["id"]), datos.plan, datos.distritos_habilitados))
+            solicitud.app.state.motor, int(admin["id"]), datos.plan))
         await avisar_auditoria(solicitud, int(admin["id"]), anterior, nuevo)
         return {"mensaje": "Plan actualizado. El pago es simulado: no se realizó ningún cobro.",
                 **nuevo}

@@ -24,16 +24,16 @@ def _semilla(db):
     db.execute(planes.insert(), [
         {"id": 1, "codigo": "basico", "nombre": "Básico", "descripcion": "Piloto",
          "precio_mensual": 0, "moneda": "PEN", "nivel_ia": "basico", "orden": 1,
-         "limites": {"cuentas_internas": 8, "distritos": 1}, "funciones": dict(TODAS_FALSAS)},
-        {"id": 2, "codigo": "municipal", "nombre": "Municipal", "descripcion": "Distrito",
+         "limites": {"cuentas_internas": 8}, "funciones": dict(TODAS_FALSAS)},
+        {"id": 2, "codigo": "municipal", "nombre": "Municipal", "descripcion": "Municipalidad",
          "precio_mensual": 199, "moneda": "PEN", "nivel_ia": "intermedio", "orden": 2,
-         "limites": {"cuentas_internas": 25, "distritos": 1},
+         "limites": {"cuentas_internas": 25},
          "funciones": {**TODAS_VERDADERAS, "exportar_auditoria": False}},
-        {"id": 3, "codigo": "integral", "nombre": "Integral", "descripcion": "Ambos distritos",
+        {"id": 3, "codigo": "integral", "nombre": "Integral", "descripcion": "Todo incluido",
          "precio_mensual": 349, "moneda": "PEN", "nivel_ia": "avanzado", "orden": 3,
-         "limites": {"cuentas_internas": 80, "distritos": 2}, "funciones": dict(TODAS_VERDADERAS)},
+         "limites": {"cuentas_internas": 80}, "funciones": dict(TODAS_VERDADERAS)},
     ])
-    db.execute(suscripcion.insert().values(id=1, plan_id=3, distritos_habilitados=[1, 2]))
+    db.execute(suscripcion.insert().values(id=1, plan_id=3))
 
 
 @pytest.fixture
@@ -81,7 +81,8 @@ def test_planes_publicos_ordenados_y_sin_sesion(entorno):
     cuerpo = cliente.get("/planes").json()
     assert [p["codigo"] for p in cuerpo["planes"]] == ["basico", "municipal", "integral"]
     assert cuerpo["planes"][0]["precio_mensual"] == 0
-    assert cuerpo["planes"][2]["limites"]["distritos"] == 2
+    assert cuerpo["planes"][2]["limites"] == {"cuentas_internas": 80}
+    assert all("distritos" not in p["limites"] for p in cuerpo["planes"])
 
 
 def test_suscripcion_exige_sesion_y_administrador(entorno):
@@ -92,7 +93,7 @@ def test_suscripcion_exige_sesion_y_administrador(entorno):
     entrar(cliente, "Administrador")
     actual = cliente.get("/suscripcion").json()
     assert actual["plan"]["codigo"] == "integral"
-    assert actual["distritos_habilitados"] == [1, 2]
+    assert "distritos_habilitados" not in actual
     assert actual["uso"]["reportes"] == 0
 
 
@@ -107,12 +108,12 @@ def test_funciones_visibles_para_cualquier_rol_con_sesion(entorno):
 def test_cambiar_plan_exige_csrf_y_registra_historial_y_auditoria(entorno):
     cliente, motor, registro = entorno
     entrar(cliente, "Administrador")
-    cambio = {"plan": "basico", "distritos_habilitados": [2]}
+    cambio = {"plan": "basico"}
     assert cliente.patch("/suscripcion", json=cambio).status_code == 419
     respuesta = cliente.patch("/suscripcion", json=cambio, headers=CSRF)
     assert respuesta.status_code == 200
     cuerpo = respuesta.json()
-    assert cuerpo["plan"]["codigo"] == "basico" and cuerpo["distritos_habilitados"] == [2]
+    assert cuerpo["plan"]["codigo"] == "basico" and "distritos_habilitados" not in cuerpo
     assert "simulado" in cuerpo["mensaje"]
     with motor.connect() as db:
         fila = db.execute(select(historial_planes)).mappings().one()
@@ -121,7 +122,7 @@ def test_cambiar_plan_exige_csrf_y_registra_historial_y_auditoria(entorno):
     assert token == TOKEN
     assert evento["tipo"] == "auditoria.registrada" and evento["version"] == 1
     assert evento["carga"]["valores_anteriores"]["plan"] == "integral"
-    assert evento["carga"]["valores_nuevos"] == {"plan": "basico", "distritos": [2]}
+    assert evento["carga"]["valores_nuevos"] == {"plan": "basico"}
 
 
 def test_cambio_de_plan_se_conserva_si_auditoria_no_responde(entorno):
@@ -129,31 +130,27 @@ def test_cambio_de_plan_se_conserva_si_auditoria_no_responde(entorno):
     registro["auditoria_cae"] = True
     entrar(cliente, "Administrador")
     respuesta = cliente.patch("/suscripcion", headers=CSRF,
-                              json={"plan": "municipal", "distritos_habilitados": [1]})
+                              json={"plan": "municipal"})
     assert respuesta.status_code == 200
     assert cliente.get("/suscripcion").json()["plan"]["codigo"] == "municipal"
 
 
-def test_cambiar_plan_valida_distritos_y_plan(entorno):
+def test_cambiar_plan_valida_el_plan_y_ignora_campos_viejos(entorno):
     cliente, _, _ = entorno
     entrar(cliente, "Administrador")
-    demasiados = cliente.patch("/suscripcion", headers=CSRF,
-                               json={"plan": "basico", "distritos_habilitados": [1, 2]})
-    assert demasiados.status_code == 422 and "hasta 1" in demasiados.json()["mensaje"]
-    assert cliente.patch("/suscripcion", headers=CSRF,
-                         json={"plan": "inexistente", "distritos_habilitados": [1]}).status_code == 404
-    assert cliente.patch("/suscripcion", headers=CSRF,
-                         json={"plan": "basico", "distritos_habilitados": []}).status_code == 422
-    assert cliente.patch("/suscripcion", headers=CSRF,
-                         json={"plan": "basico", "distritos_habilitados": [0]}).status_code == 422
+    assert cliente.patch("/suscripcion", headers=CSRF, json={"plan": "inexistente"}).status_code == 404
+    assert cliente.patch("/suscripcion", headers=CSRF, json={}).status_code == 422
     assert cliente.get("/suscripcion").json()["plan"]["codigo"] == "integral"
+    # Un cliente antiguo que aún mande distritos_habilitados no rompe el cambio: el campo se ignora.
+    viejo = cliente.patch("/suscripcion", headers=CSRF, json={"plan": "basico", "distritos_habilitados": [1, 2]})
+    assert viejo.status_code == 200 and "distritos_habilitados" not in viejo.json()
 
 
 def test_solo_el_administrador_cambia_de_plan(entorno):
     cliente, _, _ = entorno
     entrar(cliente, "Operador")
     assert cliente.patch("/suscripcion", headers=CSRF,
-                         json={"plan": "basico", "distritos_habilitados": [1]}).status_code == 403
+                         json={"plan": "basico"}).status_code == 403
 
 
 def test_consulta_interna_exige_token(entorno):

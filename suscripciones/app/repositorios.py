@@ -36,11 +36,11 @@ def _reportes_del_mes(conexion, periodo: str) -> int:
 
 
 def suscripcion_actual(motor: Engine) -> dict:
-    """Plan vigente, distritos habilitados y uso del mes."""
+    """Plan vigente y uso del mes."""
     periodo = periodo_actual()
     with motor.connect() as conexion:
         fila = conexion.execute(
-            select(planes, suscripcion.c.distritos_habilitados, suscripcion.c.updated_at)
+            select(planes, suscripcion.c.updated_at)
             .join(suscripcion, suscripcion.c.plan_id == planes.c.id)
             .where(suscripcion.c.id == 1)
         ).mappings().first()
@@ -50,17 +50,13 @@ def suscripcion_actual(motor: Engine) -> dict:
     actualizado = fila["updated_at"]
     return {
         "plan": _plan(fila),
-        "distritos_habilitados": fila["distritos_habilitados"],
         "uso": {"periodo": periodo, "reportes": reportes},
         "actualizado_en": actualizado.isoformat() if actualizado else None,
     }
 
 
-def cambiar_plan(motor: Engine, usuario_id: int, codigo: str, distritos: list[int]) -> tuple[dict, dict]:
+def cambiar_plan(motor: Engine, usuario_id: int, codigo: str) -> tuple[dict, dict]:
     """Aplica el plan elegido (el pago es simulado) y devuelve el estado anterior y el nuevo."""
-    unicos = sorted(set(distritos))
-    if not unicos or any(d < 1 for d in unicos):
-        raise HTTPException(422, "Elige al menos un distrito válido.")
     anterior = suscripcion_actual(motor)
     with motor.begin() as conexion:
         nuevo = conexion.execute(
@@ -68,23 +64,17 @@ def cambiar_plan(motor: Engine, usuario_id: int, codigo: str, distritos: list[in
         ).mappings().first()
         if nuevo is None:
             raise HTTPException(404, "No encontramos lo que buscas.")
-        maximo = nuevo["limites"].get("distritos")
-        if maximo is not None and len(unicos) > maximo:
-            raise HTTPException(
-                422, f"El plan {nuevo['nombre']} permite hasta {maximo} distrito(s).")
         instante = ahora()
         conexion.execute(
             update(suscripcion).where(suscripcion.c.id == 1).values(
-                plan_id=nuevo["id"], distritos_habilitados=unicos,
-                actualizado_por=usuario_id, updated_at=instante)
+                plan_id=nuevo["id"], actualizado_por=usuario_id, updated_at=instante)
         )
         previo = conexion.execute(
             select(planes.c.id).where(planes.c.codigo == anterior["plan"]["codigo"])
         ).scalar()
         conexion.execute(historial_planes.insert().values(
             id=uuid.uuid4(), plan_anterior_id=previo, plan_nuevo_id=nuevo["id"],
-            distritos_anteriores=anterior["distritos_habilitados"],
-            distritos_nuevos=unicos, usuario_id=usuario_id, created_at=instante))
+            usuario_id=usuario_id, created_at=instante))
     return anterior, suscripcion_actual(motor)
 
 

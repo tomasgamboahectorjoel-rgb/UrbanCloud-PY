@@ -1,4 +1,4 @@
-"""Consulta al servicio de suscripciones: modelo de IA, distritos habilitados y uso del mes.
+"""Consulta al servicio de suscripciones: modelo de IA y uso del mes.
 
 Nunca bloquea a un ciudadano por un fallo de planes: sin servicio configurado o sin
 respuesta conocida se aplica el comportamiento de siempre (sin límites y modelo básico).
@@ -52,14 +52,6 @@ def nivel_ia() -> str | None:
     """Nivel del modelo de IA del plan (basico, intermedio, avanzado); None si no se conoce."""
     plan = plan_actual()
     return plan["plan"].get("nivel_ia") if plan else None
-
-
-def distrito_habilitado(distrito_id: int) -> bool:
-    """True si el plan permite recibir reportes del distrito (o si no se conoce el plan)."""
-    plan = plan_actual()
-    if plan is None:
-        return True
-    return distrito_id in plan.get("distritos_habilitados", [])
 
 
 def registrar_uso() -> None:

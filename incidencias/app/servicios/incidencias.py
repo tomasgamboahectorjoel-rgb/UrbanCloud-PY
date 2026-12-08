@@ -76,8 +76,6 @@ def crear_reporte(db: Session, ciudadano: Usuario, datos: dict, foto: bytes, mim
     distrito = db.get(Distrito, datos["distrito_id"])
     if distrito is None or not distrito.activo:
         raise HTTPException(422, "Selecciona un distrito válido.")
-    if not planes.distrito_habilitado(distrito.id):
-        raise HTTPException(422, "Por ahora no se reciben reportes de este distrito.")
     _limitar_envios(db, ciudadano.id)
     ruta = f"reportes/{ahora():%Y/%m}/{uuid.uuid4()}.{extension}"
     disco = almacenamiento()
