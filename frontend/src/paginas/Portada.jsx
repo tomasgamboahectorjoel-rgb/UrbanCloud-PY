@@ -179,10 +179,10 @@ export function Portada({ children }) {
           <div className="lp-hero-stage">
             <div className="lp-stage-grid" />
             <span className="lp-stage-label">Una ciudad que se observa y se cuida</span>
-            <img className="lp-stage-photo" src="/ejemplo-incidencia.jpg" alt="Acumulación de residuos en una calle de Chimbote" />
+            <img className="lp-stage-photo" src="/ejemplo-incidencia.jpg" alt="Residuos acumulados frente a un parque de Nuevo Chimbote" />
             <span className="lp-photo-tag">EJEMPLO DE INCIDENCIA</span>
             <article className="lp-incident-card">
-              <div className="lp-incident-kicker"><span>Reporte de incidencia</span><span>Chimbote</span></div>
+              <div className="lp-incident-kicker"><span>Reporte de incidencia</span><span>Nuevo Chimbote</span></div>
               <h2>Acumulación de residuos</h2>
               <p>Una imagen ayuda a describir el problema y orientar su ubicación.</p>
               <div className="lp-incident-bottom"><span><i className="lp-mini-dot" /> Un problema de nuestro entorno que podemos reportar</span></div>
@@ -245,15 +245,15 @@ export function Portada({ children }) {
         <section className="lp-section lp-example">
           <div className="lp-wrap lp-example-grid">
             <div className="lp-example-photo lp-reveal">
-              <img src="/ejemplo-incidencia.jpg" alt="Fotografía referencial de residuos acumulados en Chimbote" />
-              <span>Ejemplo de incidencia · Chimbote</span>
+              <img src="/ejemplo-incidencia.jpg" alt="Fotografía referencial de residuos acumulados en Nuevo Chimbote" />
+              <span>Ejemplo de incidencia · Nuevo Chimbote</span>
             </div>
             <div className="lp-example-copy lp-reveal">
               <span className="lp-eyebrow">La evidencia da contexto</span>
               <h2>Una foto puede iniciar el cambio.</h2>
               <p>Acumulación de residuos</p>
               <p>Una imagen ayuda a describir el problema y orientar su ubicación.</p>
-              <div className="lp-case-note"><i /><span>Casos como este se repiten en Chimbote. Reportarlos ayuda a visibilizar el problema y dar seguimiento a su atención.</span></div>
+              <div className="lp-case-note"><i /><span>Casos como este se repiten en Nuevo Chimbote. Reportarlos ayuda a visibilizar el problema y dar seguimiento a su atención.</span></div>
             </div>
           </div>
         </section>

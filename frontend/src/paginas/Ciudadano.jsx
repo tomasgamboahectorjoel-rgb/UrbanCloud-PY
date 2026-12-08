@@ -35,7 +35,6 @@ export function PanelCiudadano() {
 }
 
 const emergencias = [
-  ['Serenazgo Chimbote', '914 782 543 · 914 782 677'],
   ['Serenazgo Nuevo Chimbote', '935 912 001 · 927 420 002 · 916 140 004 · 927 640 006'],
   ['Nacionales', 'Policía 105 · Bomberos 116 · SAMU 106'],
 ];
