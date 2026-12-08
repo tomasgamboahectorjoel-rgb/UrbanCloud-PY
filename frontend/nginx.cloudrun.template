@@ -1,0 +1,30 @@
+# Variante para Cloud Run. La imagen oficial de nginx sustituye ${GATEWAY_HOST} al arrancar.
+# GATEWAY_HOST es el nombre del servicio Gateway en Cloud Run, sin https:// (p. ej. gateway-xxxx-uw.a.run.app).
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    client_max_body_size 8m;
+
+    # Cloud Run cambia de IP: se vuelve a resolver el nombre en cada petición.
+    resolver 8.8.8.8 valid=30s ipv6=off;
+
+    location /api/ {
+        set $gateway_host "${GATEWAY_HOST}";
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass https://$gateway_host;
+        proxy_http_version 1.1;
+        proxy_ssl_server_name on;
+        proxy_ssl_name $gateway_host;
+        proxy_set_header Host $gateway_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 35s;
+        proxy_request_buffering off;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
