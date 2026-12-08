@@ -26,7 +26,7 @@ def entorno(tmp_path, monkeypatch):
                      "Cerrado", "Revisión solicitada", "Impedido"]])
         db.add_all([Area(nombre="Alumbrado público"), Categoria(nombre="Iluminación"),
                     Prioridad(nombre="Media", nivel=2),
-                    Distrito(nombre="Chimbote", provincia="Santa", departamento="Áncash"),
+                    Distrito(nombre="Nuevo Chimbote", provincia="Santa", departamento="Áncash"),
                     ConfiguracionSistema(clave="UMBRAL_CONFIANZA_IA", valor="70"),
                     ConfiguracionSistema(clave="ALERTAS_DUPLICADOS_ACTIVAS", valor="true")])
         db.commit()

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { CirclePlus, LocateFixed, Search, Sparkles } from 'lucide-react';
 import { usarSesion } from '../contexto/Sesion';
@@ -35,7 +35,6 @@ export function PanelCiudadano() {
 }
 
 const emergencias = [
-  ['Serenazgo Chimbote', '914 782 543 · 914 782 677'],
   ['Serenazgo Nuevo Chimbote', '935 912 001 · 927 420 002 · 916 140 004 · 927 640 006'],
   ['Nacionales', 'Policía 105 · Bomberos 116 · SAMU 106'],
 ];
@@ -45,6 +44,13 @@ export function NuevoReporte() {
   const { datos: catalogos, cargando, error } = usarDatos(servicioDatos.catalogos, []);
   const [formulario, establecerFormulario] = useState({ titulo: '', descripcion: '', direccion: '', distrito_id: '' });
   const [ubicacion, establecerUbicacion] = useState(null);
+  // La plataforma atiende un solo distrito (Nuevo Chimbote): si el catálogo trae uno, ya queda elegido.
+  const distritosActivos = catalogos?.distritos;
+  useEffect(() => {
+    if (distritosActivos?.length === 1 && !formulario.distrito_id) {
+      establecerFormulario((previo) => ({ ...previo, distrito_id: String(distritosActivos[0].id) }));
+    }
+  }, [distritosActivos, formulario.distrito_id]);
   const [ubicacionSolicitada, establecerUbicacionSolicitada] = useState(null);
   const [buscandoUbicacion, establecerBuscandoUbicacion] = useState(false);
   const [errorUbicacion, establecerErrorUbicacion] = useState('');

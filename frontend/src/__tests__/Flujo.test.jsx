@@ -21,7 +21,7 @@ vi.mock('../componentes/Mapa', () => ({
 vi.mock('../componentes/Evidencias', () => ({ Evidencias: () => <div>Evidencias</div> }));
 
 const catalogos = {
-  distritos: [{ id: 1, nombre: 'Chimbote' }],
+  distritos: [{ id: 1, nombre: 'Nuevo Chimbote' }],
   categorias: [{ id: 1, nombre: 'Iluminación' }],
   prioridades: [{ id: 1, nombre: 'Media' }],
   areas: [{ id: 1, nombre: 'Alumbrado público' }],
@@ -30,7 +30,7 @@ const incidencia = {
   id: 'caso-1', codigo: 'URB-2026-0001', titulo: 'Poste apagado',
   descripcion: 'El poste no funciona desde anoche.', estado: 'En revisión',
   categoria: 'Iluminación', prioridad: 'Media', area: 'Alumbrado público',
-  distrito: 'Chimbote', direccion: 'Av. Principal', historial: [], evidencias: [],
+  distrito: 'Nuevo Chimbote', direccion: 'Av. Principal', historial: [], evidencias: [],
   actualizaciones: [], analisis_ia: [{ categoria_sugerida: 'Iluminación',
     prioridad_sugerida: 'Media', area_sugerida: 'Alumbrado público', confianza: 0.92 }],
 };
@@ -70,8 +70,9 @@ describe('flujo visual conectado', () => {
     expect(screen.getByText('Selecciona la ubicación del incidente en el mapa.')).toBeTruthy();
     fireEvent.click(screen.getByText('Elegir ubicación'));
     fireEvent.click(screen.getByRole('button', { name: 'Buscar reportes cercanos' }));
-    expect(screen.getByText('Selecciona un distrito para buscar reportes cercanos.')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Distrito *'), { target: { value: '1' } });
+    // Con un solo distrito (Nuevo Chimbote) ya viene elegido: no se pide escogerlo.
+    expect(screen.getByLabelText('Distrito *').value).toBe('1');
+    expect(screen.queryByText('Selecciona un distrito para buscar reportes cercanos.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Buscar reportes cercanos' }));
     expect(screen.getByText('Escribe al menos 4 caracteres en «¿Qué ocurrió?» para buscar reportes cercanos.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('¿Qué ocurrió? *'), { target: { value: 'Bache' } });
