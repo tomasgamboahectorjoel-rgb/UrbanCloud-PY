@@ -2,6 +2,7 @@ import re
 from html import unescape
 from urllib.parse import parse_qs, urlparse
 
+import httpx
 import jwt
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +16,7 @@ from app.modelos.dominio import (
     Area, Auditoria, Rol, SesionRenovacion, Usuario, ahora,
 )
 from app.seguridad.sesiones import hash_clave, verificar_clave
+from app.servicios import planes
 
 
 @pytest.fixture
@@ -284,3 +286,77 @@ def test_fallo_resend_no_filtra_secreto_ni_afirma_envio(entorno, monkeypatch):
     assert respuesta.json()["correo_verificacion_enviado"] is False
     assert "secreto-solo-de-prueba" not in respuesta.text
     assert "detalle privado" not in respuesta.text
+
+
+def _plan_con_tope(monkeypatch, tope, estado):
+    """Simula el servicio de suscripciones; estado["caido"] lo hace fallar."""
+    def responder(solicitud: httpx.Request) -> httpx.Response:
+        if estado.get("caido"):
+            raise httpx.ConnectError("sin conexión")
+        assert solicitud.headers["x-evento-token"] == "token-prueba"
+        return httpx.Response(200, json={"plan": {"codigo": "basico", "limites": {"cuentas_internas": tope}}})
+    monkeypatch.setenv("SUSCRIPCIONES_URL", "http://suscripciones.interno")
+    monkeypatch.setenv("EVENTOS_TOKEN", "token-prueba")
+    ajustes.cache_clear()
+    planes.olvidar()
+    monkeypatch.setattr(planes, "_TRANSPORTE", httpx.MockTransport(responder))
+
+
+def _nuevo(numero, rol_id=2):
+    return {"nombre": f"Operador {numero}", "email": f"operador{numero}@gmail.com",
+            "password": "Clave1234!", "password_confirmation": "Clave1234!", "rol_id": rol_id}
+
+
+def test_tope_de_cuentas_internas_del_plan(entorno, monkeypatch):
+    cliente, _, _ = entorno
+    _plan_con_tope(monkeypatch, 5, {})   # ya hay 4 cuentas internas activas
+    cabecera = entrar(cliente, "rol5@example.com")
+    assert cliente.post("/administracion/usuarios", headers=cabecera, json=_nuevo(1)).status_code == 201
+    lleno = cliente.post("/administracion/usuarios", headers=cabecera, json=_nuevo(2))
+    assert lleno.status_code == 403
+    assert "hasta 5 cuentas internas" in lleno.json()["mensaje"]
+    # una cuenta creada como inactiva no usa cupo
+    assert cliente.post("/administracion/usuarios", headers=cabecera,
+                        json={**_nuevo(3), "activo": False}).status_code == 201
+    # reactivarla sí lo necesita; desactivar otra libera el cupo
+    inactiva = cliente.get("/administracion/usuarios?activo=false").json()["data"][0]["id"]
+    assert cliente.patch(f"/administracion/usuarios/{inactiva}/estado", headers=cabecera,
+                         json={"activo": True}).status_code == 403
+    assert cliente.patch("/administracion/usuarios/2/estado", headers=cabecera,
+                         json={"activo": False}).status_code == 200
+    assert cliente.patch(f"/administracion/usuarios/{inactiva}/estado", headers=cabecera,
+                         json={"activo": True}).status_code == 200
+
+
+def test_el_tope_es_un_dato_y_cambia_con_el_plan(entorno, monkeypatch):
+    cliente, _, _ = entorno
+    estado = {}
+    _plan_con_tope(monkeypatch, 4, estado)   # 4 internas ya creadas: sin cupo
+    cabecera = entrar(cliente, "rol5@example.com")
+    assert cliente.post("/administracion/usuarios", headers=cabecera, json=_nuevo(1)).status_code == 403
+    # el tope es un dato: al subirlo en suscripciones, pasa a haber cupo sin tocar código
+    _plan_con_tope(monkeypatch, 10, estado)
+    assert cliente.post("/administracion/usuarios", headers=cabecera, json=_nuevo(1)).status_code == 201
+
+
+def test_si_suscripciones_cae_se_usa_la_ultima_respuesta_y_sin_respuesta_no_se_limita(entorno, monkeypatch):
+    cliente, _, _ = entorno
+    estado = {}
+    _plan_con_tope(monkeypatch, 5, estado)
+    cabecera = entrar(cliente, "rol5@example.com")
+    assert planes.limite_cuentas_internas() == 5
+    estado["caido"] = True
+    planes._cache["momento"] = 0.0          # la copia guardada ya venció
+    assert planes.limite_cuentas_internas() == 5   # se reutiliza la última respuesta buena
+    planes.olvidar()                        # nunca respondió: no hay límite que aplicar
+    assert planes.limite_cuentas_internas() is None
+    assert cliente.post("/administracion/usuarios", headers=cabecera, json=_nuevo(1)).status_code == 201
+
+
+def test_sin_url_de_suscripciones_no_hay_tope(entorno, monkeypatch):
+    cliente, _, _ = entorno
+    monkeypatch.delenv("SUSCRIPCIONES_URL", raising=False)
+    ajustes.cache_clear()
+    planes.olvidar()
+    assert planes.limite_cuentas_internas() is None
+

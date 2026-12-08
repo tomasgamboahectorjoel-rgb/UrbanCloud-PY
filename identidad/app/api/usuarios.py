@@ -2,12 +2,13 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.configuracion.base import sesion_bd
 from app.modelos.dominio import Area, Auditoria, Rol, Usuario
+from app.servicios import planes
 from app.servicios.paginacion import pagina
 from app.seguridad.sesiones import exigir_rol, hash_clave
 
@@ -46,6 +47,20 @@ def _resumen(db: Session, usuario: Usuario) -> dict:
             "activo": usuario.activo}
 
 
+def _exigir_cupo(db: Session) -> None:
+    """Rechaza crear o reactivar una cuenta interna si el plan ya no tiene cupo."""
+    limite = planes.limite_cuentas_internas()
+    if limite is None:
+        return
+    activas = db.scalar(
+        select(func.count()).select_from(Usuario).join(Rol, Rol.id == Usuario.rol_id)
+        .where(Rol.nombre != "Ciudadano", Usuario.activo.is_(True))) or 0
+    if activas >= limite:
+        raise HTTPException(
+            403, f"Tu plan permite hasta {limite} cuentas internas activas. "
+                 "Mejora tu plan para agregar más.")
+
+
 @router.get("/usuarios")
 def usuarios(buscar: str | None = Query(default=None, max_length=90), rol_id: int | None = None,
              activo: bool | None = None, page: int = Query(default=1, ge=1), db: Session = Depends(sesion_bd)):
@@ -70,6 +85,8 @@ def crear_usuario(datos: NuevoUsuario, db: Session = Depends(sesion_bd)):
     rol = db.get(Rol, datos.rol_id)
     if rol is None or rol.nombre == "Ciudadano":
         raise HTTPException(422, "Selecciona un rol interno válido.")
+    if datos.activo:
+        _exigir_cupo(db)
     area = db.get(Area, datos.area_id) if datos.area_id else None
     if rol.nombre == "Personal técnico" and (area is None or not area.activo):
         raise HTTPException(422, "Selecciona un área activa para el técnico.")
@@ -95,6 +112,10 @@ def estado_usuario(usuario_id: int, datos: EstadoUsuario,
         raise HTTPException(404, "No encontramos lo que buscas.")
     if not datos.activo and usuario.id == actor.id:
         raise HTTPException(422, "No puede desactivar su propia cuenta.")
+    if datos.activo and not usuario.activo:
+        rol = db.get(Rol, usuario.rol_id)
+        if rol is not None and rol.nombre != "Ciudadano":
+            _exigir_cupo(db)
     usuario.activo = datos.activo
     db.commit()
     return {"mensaje": "Usuario activado." if datos.activo else "Usuario desactivado.",
