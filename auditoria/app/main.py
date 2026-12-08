@@ -7,13 +7,15 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .configuracion import Configuracion, configurar
 from .modelos import procesados
+from .planes import ConsultaPlan
 from . import repositorios
 
 
@@ -26,7 +28,8 @@ class Evento(BaseModel):
 
 def crear_app(config: Configuracion | None = None,
               transporte: httpx.AsyncBaseTransport | None = None,
-              motor_bd: Engine | None = None) -> FastAPI:
+              motor_bd: Engine | None = None,
+              transporte_planes: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     config = config or configurar()
 
     @asynccontextmanager
@@ -36,6 +39,8 @@ def crear_app(config: Configuracion | None = None,
         if config.database_url.startswith("postgresql+psycopg://"):
             opciones["connect_args"] = {"prepare_threshold": None}
         aplicacion.state.motor = motor_bd or create_engine(config.database_url, **opciones)
+        aplicacion.state.planes = ConsultaPlan(
+            config.suscripciones_url, config.eventos_token, transporte_planes)
         try:
             async with httpx.AsyncClient(
                 transport=transporte, timeout=5, trust_env=False,
@@ -88,13 +93,31 @@ def crear_app(config: Configuracion | None = None,
         return {"estado": "ok", "componente": "auditoria",
                 "base_verificada": False}
 
+    def exigir_funcion(nombre: str):
+        async def verificar(solicitud: Request,
+                            administrador: int = Depends(exigir_administrador)) -> int:
+            await solicitud.app.state.planes.exigir_funcion(nombre)
+            return administrador
+        return verificar
+
     @app.get("/administracion/auditoria", tags=["Auditoría"])
     def listar(solicitud: Request, page: int = Query(default=1, ge=1),
-               _administrador: int = Depends(exigir_administrador)):
+               _administrador: int = Depends(exigir_funcion("auditoria"))):
         try:
             return repositorios.listar(solicitud.app.state.motor, page)
         except SQLAlchemyError:
             raise HTTPException(503, "El servidor no está disponible.") from None
+
+    @app.get("/administracion/auditoria/exportar", tags=["Auditoría"])
+    async def exportar(solicitud: Request,
+                       _administrador: int = Depends(exigir_funcion("exportar_auditoria"))):
+        try:
+            contenido = await run_in_threadpool(repositorios.exportar_csv, solicitud.app.state.motor)
+        except SQLAlchemyError:
+            raise HTTPException(503, "El servidor no está disponible.") from None
+        return Response(
+            content="\ufeff" + contenido, media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="auditoria.csv"'})
 
     @app.post("/interno/eventos", tags=["Interno"])
     def recibir_evento(solicitud: Request, evento: Evento):

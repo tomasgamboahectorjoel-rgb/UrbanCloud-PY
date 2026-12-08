@@ -1,5 +1,8 @@
 """Consultas administrativas y registro transaccional de acciones."""
 
+import csv
+import io
+import json
 import math
 import uuid
 
@@ -42,6 +45,41 @@ def listar(motor: Engine, pagina: int) -> dict:
         "from": (pagina - 1) * 20 + 1 if total else None,
         "to": min(pagina * 20, total) if total else None,
     }
+
+
+LIMITE_EXPORTACION = 5000
+
+
+def _celda(valor) -> str:
+    """Texto seguro para una hoja de cálculo: evita que una celda se interprete como fórmula."""
+    texto = "" if valor is None else str(valor)
+    return "'" + texto if texto[:1] in ("=", "+", "-", "@", "\t", "\r") else texto
+
+
+def exportar_csv(motor: Engine) -> str:
+    """Los últimos registros de auditoría (hasta LIMITE_EXPORTACION) en formato CSV."""
+    with motor.connect() as conexion:
+        filas = conexion.execute(
+            select(auditorias.c.id, auditorias.c.created_at, auditorias.c.accion,
+                   auditorias.c.valores_nuevos, usuarios.c.nombre, incidencias.c.codigo)
+            .select_from(auditorias.outerjoin(
+                usuarios, usuarios.c.id == auditorias.c.usuario_id,
+            ).outerjoin(
+                incidencias, incidencias.c.id == auditorias.c.incidencia_id,
+            ))
+            .order_by(auditorias.c.id.desc()).limit(LIMITE_EXPORTACION)
+        ).mappings().all()
+    salida = io.StringIO()
+    escritor = csv.writer(salida)
+    escritor.writerow(["id", "fecha", "accion", "responsable", "incidencia", "detalle"])
+    for fila in filas:
+        escritor.writerow([
+            fila["id"], fila["created_at"].isoformat() if fila["created_at"] else "",
+            _celda(fila["accion"]), _celda(fila["nombre"]), _celda(fila["codigo"]),
+            _celda(json.dumps(fila["valores_nuevos"], ensure_ascii=False)
+                   if fila["valores_nuevos"] is not None else ""),
+        ])
+    return salida.getvalue()
 
 
 def recibir(motor: Engine, id_evento: uuid.UUID, carga: dict) -> bool:

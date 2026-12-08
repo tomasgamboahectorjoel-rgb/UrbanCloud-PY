@@ -13,6 +13,7 @@ class Configuracion:
     database_url: str
     identidad_url: str
     eventos_token: str
+    suscripciones_url: str = ""   # vacío = sin módulo de planes, sin restricciones
 
 
 def configurar() -> Configuracion:
@@ -26,4 +27,11 @@ def configurar() -> Configuracion:
         (partes.username, partes.password, partes.path, partes.query, partes.fragment)
     ):
         raise ValueError("IDENTIDAD_URL debe ser un origen HTTP(S) fijo.")
-    return Configuracion(url, origen, os.getenv("EVENTOS_TOKEN", ""))
+    suscripciones = os.getenv("SUSCRIPCIONES_URL", "").rstrip("/")
+    if suscripciones:
+        partes = urlsplit(suscripciones)
+        if partes.scheme not in {"http", "https"} or not partes.hostname or any(
+            (partes.username, partes.password, partes.path, partes.query, partes.fragment)
+        ):
+            raise ValueError("SUSCRIPCIONES_URL debe ser un origen HTTP(S) fijo.")
+    return Configuracion(url, origen, os.getenv("EVENTOS_TOKEN", ""), suscripciones)
