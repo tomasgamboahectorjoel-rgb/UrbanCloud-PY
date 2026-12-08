@@ -8,7 +8,7 @@ import '../estilos/portada-ajustes.css';
 const documentos = {
   'Privacidad': (
     <>
-      <p>UrbanCloud AI es una plataforma web para registrar y dar seguimiento a incidencias urbanas en Chimbote y Nuevo Chimbote.</p>
+      <p>UrbanCloud AI es una plataforma web para registrar y dar seguimiento a incidencias urbanas en Nuevo Chimbote.</p>
       <h3>Responsable del tratamiento</h3>
       <p>El responsable es el equipo desarrollador de UrbanCloud AI, estudiantes de la Universidad Nacional del Santa (UNS). Para consultas sobre privacidad o el tratamiento de datos, puedes escribir a urbancloudai@gmail.com.</p>
       <h3>Información que utilizamos</h3>
@@ -209,13 +209,12 @@ export function Portada({ children }) {
           <div className="lp-wrap lp-availability-grid">
             <div className="lp-reveal">
               <span className="lp-eyebrow">Dónde puedes utilizarlo</span>
-              <h2>Chimbote y<br />Nuevo Chimbote.</h2>
+              <h2>Nuevo<br />Chimbote.</h2>
               <p>Si encuentras basura acumulada en tu barrio o en una calle de la ciudad, puedes registrarla con una fotografía y su ubicación. UrbanCloud AI te permite consultar el avance de tu reporte desde un mismo lugar.</p>
               <button type="button" className="lp-btn lp-btn-blue" onClick={irRegistro}>Crear una cuenta <span aria-hidden="true">→</span></button>
             </div>
             <div className="lp-availability-card lp-reveal">
-              <div className="lp-availability-top"><span>NUESTRAS ZONAS</span><span className="lp-mini-dot" /></div>
-              <div className="lp-availability-place">Chimbote <span>↗</span></div>
+              <div className="lp-availability-top"><span>NUESTRA ZONA</span><span className="lp-mini-dot" /></div>
               <div className="lp-availability-place">Nuevo Chimbote <span>↗</span></div>
               <p>Observa tu entorno. Comparte la evidencia. Sigue tu caso.</p>
             </div>
@@ -289,7 +288,7 @@ export function Portada({ children }) {
             <div className="lp-footer-brand">
               <a className="lp-brand" href="#inicio"><LogoMarca /><span>UrbanCloud <span>AI</span></span></a>
               <p>Registro, atención y seguimiento de incidencias urbanas.</p>
-              <p>Proyecto UrbanCloud AI · Chimbote y Nuevo Chimbote</p>
+              <p>Proyecto UrbanCloud AI · Nuevo Chimbote</p>
             </div>
             <nav className="lp-footer-links" aria-label="Información del servicio">
               {Object.keys(documentos).map((titulo) =>

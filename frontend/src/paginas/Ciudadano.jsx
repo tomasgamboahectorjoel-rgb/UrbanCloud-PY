@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { CirclePlus, LocateFixed, Search, Sparkles } from 'lucide-react';
 import { usarSesion } from '../contexto/Sesion';
@@ -43,11 +43,14 @@ const emergencias = [
 export function NuevoReporte() {
   const navegar = useNavigate();
   const { datos: catalogos, cargando, error } = usarDatos(servicioDatos.catalogos, []);
-  // Solo se ofrecen los distritos que el plan de la institución tiene habilitados; el servidor lo vuelve a comprobar.
-  const { datos: plan } = usarDatos(servicioDatos.funciones, []);
-  const distritosOfrecidos = catalogos?.distritos?.filter((distrito) =>
-    !Array.isArray(plan?.distritos_habilitados) || plan.distritos_habilitados.includes(distrito.id));
+  // La plataforma atiende un solo distrito (Nuevo Chimbote): si el catálogo trae uno, ya queda elegido.
+  const distritosOfrecidos = catalogos?.distritos?.filter((distrito) => distrito.activo !== false);
   const [formulario, establecerFormulario] = useState({ titulo: '', descripcion: '', direccion: '', distrito_id: '' });
+  useEffect(() => {
+    if (distritosOfrecidos?.length === 1 && !formulario.distrito_id) {
+      establecerFormulario((previo) => ({ ...previo, distrito_id: String(distritosOfrecidos[0].id) }));
+    }
+  }, [distritosOfrecidos, formulario.distrito_id]);
   const [ubicacion, establecerUbicacion] = useState(null);
   const [ubicacionSolicitada, establecerUbicacionSolicitada] = useState(null);
   const [buscandoUbicacion, establecerBuscandoUbicacion] = useState(false);

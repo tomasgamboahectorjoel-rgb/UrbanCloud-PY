@@ -48,5 +48,5 @@ export function Mapa({ latitud, longitud, alCambiar, altura = 280, posicionSolic
       .addTo(mapa.current);
   }, [posicionSolicitada]);
 
-  return <div className="mapa" ref={contenedor} style={{ height: altura }} aria-label="Mapa de Chimbote y Nuevo Chimbote" />;
+  return <div className="mapa" ref={contenedor} style={{ height: altura }} aria-label="Mapa de Nuevo Chimbote" />;
 }

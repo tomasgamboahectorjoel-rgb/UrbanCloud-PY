@@ -39,7 +39,7 @@ export const servicioDatos = {
   planes: () => servicioHttp.obtener('/planes'),
   suscripcion: () => servicioHttp.obtener('/suscripcion'),
   funciones: () => servicioHttp.obtener('/suscripcion/funciones'),
-  cambiarPlan: (plan, distritos) => servicioHttp.cambiar('/suscripcion', { plan, distritos_habilitados: distritos }),
+  cambiarPlan: (plan) => servicioHttp.cambiar('/suscripcion', { plan }),
   exportarIncidencias: () => servicioHttp.descargar('/administracion/incidencias/exportar'),
   exportarAuditoria: () => servicioHttp.descargar('/administracion/auditoria/exportar'),
 };

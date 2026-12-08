@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { Check, Download, Lock } from 'lucide-react';
 import { Aviso, Encabezado, Estado, TarjetasResumen } from '../componentes/Estado';
@@ -27,7 +27,6 @@ export function planMinimo(planes, funcion) {
 function caracteristicas(plan) {
   const lineas = [NIVELES_IA[plan.nivel_ia] || `IA ${plan.nivel_ia}`,
     `Hasta ${plan.limites?.cuentas_internas} cuentas internas activas`,
-    `${plan.limites?.distritos} ${plan.limites?.distritos === 1 ? 'distrito habilitado' : 'distritos habilitados'}`,
     'Ciudadanos sin costo y sin límite de reportes'];
   Object.entries(plan.funciones || {}).forEach(([clave, activa]) => {
     if (activa) lineas.push(ETIQUETAS_FUNCION[clave] || clave);
@@ -122,28 +121,13 @@ export function BotonExportar({ funcion, descargar, archivo, etiqueta, funciones
 export function MiPlan() {
   const { datos: actual, cargando, error, recargar } = usarDatos(servicioDatos.suscripcion, []);
   const { datos: oferta } = usarDatos(servicioDatos.planes, []);
-  const { datos: catalogos } = usarDatos(servicioDatos.catalogos, []);
   const [elegido, establecerElegido] = useState(null);
-  const [distritos, establecerDistritos] = useState([]);
   const [mensaje, establecerMensaje] = useState({ texto: '', tipo: 'info' });
   const [guardando, establecerGuardando] = useState(false);
-  const limiteDistritos = elegido?.limites?.distritos ?? 0;
-
-  useEffect(() => {
-    if (elegido && actual) {
-      establecerDistritos(actual.distritos_habilitados.slice(0, elegido.limites.distritos));
-    }
-  }, [elegido, actual]);
-
-  function alternar(id) {
-    establecerDistritos((previos) => (previos.includes(id)
-      ? previos.filter((valor) => valor !== id) : [...previos, id]));
-  }
-
   async function confirmar() {
     establecerGuardando(true);
     try {
-      const respuesta = await servicioDatos.cambiarPlan(elegido.codigo, distritos);
+      const respuesta = await servicioDatos.cambiarPlan(elegido.codigo);
       establecerMensaje({ texto: respuesta.mensaje, tipo: 'exito' });
       establecerElegido(null);
       recargar();
@@ -151,8 +135,6 @@ export function MiPlan() {
     finally { establecerGuardando(false); }
   }
 
-  const nombresDistrito = Object.fromEntries((catalogos?.distritos || []).map((d) => [d.id, d.nombre]));
-  const valido = distritos.length >= 1 && distritos.length <= limiteDistritos;
   return <><Encabezado seccion="ADMINISTRADOR" titulo="Mi plan"
     descripcion="Plan de la institución, uso del mes y cambio de plan. El pago está simulado." />
     <Aviso mensaje={mensaje.texto} tipo={mensaje.tipo} />
@@ -161,8 +143,6 @@ export function MiPlan() {
         ['Plan actual', actual.plan.nombre, precio(actual.plan)],
         ['Reportes este mes', actual.uso.reportes, 'Solo informativo, sin tope'],
         ['Cuentas internas', `hasta ${actual.plan.limites.cuentas_internas}`, 'Activas a la vez'],
-        ['Distritos', actual.distritos_habilitados.map((id) => nombresDistrito[id] || `#${id}`).join(', ') || '—',
-          `Máximo ${actual.plan.limites.distritos}`],
       ]} />}
       <div className="rejilla-planes">{oferta?.planes?.map((plan) => {
         const esActual = plan.codigo === actual?.plan.codigo;
@@ -173,19 +153,10 @@ export function MiPlan() {
       })}</div>
       {elegido && <section className="tarjeta padding confirmar-plan" aria-labelledby="titulo-confirmar-plan">
         <h2 id="titulo-confirmar-plan">Cambiar al plan {elegido.nombre}</h2>
-        <p className="descripcion">Elige {limiteDistritos === 1 ? 'el distrito que atenderás' : `hasta ${limiteDistritos} distritos`}.
-          Los ciudadanos de los demás distritos no podrán enviar reportes mientras no estén habilitados.</p>
-        <fieldset className="distritos-plan"><legend>Distritos habilitados</legend>
-          {(catalogos?.distritos || []).map((distrito) => {
-            const marcado = distritos.includes(distrito.id);
-            return <label className="confirmacion" key={distrito.id}>
-              <input type="checkbox" checked={marcado}
-                disabled={!marcado && distritos.length >= limiteDistritos}
-                onChange={() => alternar(distrito.id)} />{distrito.nombre}</label>;
-          })}</fieldset>
+        <p className="descripcion">El plan define el modelo de IA, las cuentas internas y las herramientas de gestión disponibles.</p>
         <p className="nota-plan">Pago simulado: no se realiza ningún cobro.</p>
         <div className="acciones-encabezado">
-          <button type="button" className="btn btn-primary" disabled={!valido || guardando} onClick={confirmar}>
+          <button type="button" className="btn btn-primary" disabled={guardando} onClick={confirmar}>
             {guardando ? 'Guardando…' : 'Confirmar cambio de plan'}</button>
           <button type="button" className="btn btn-secondary" onClick={() => establecerElegido(null)}>Cancelar</button></div>
       </section>}

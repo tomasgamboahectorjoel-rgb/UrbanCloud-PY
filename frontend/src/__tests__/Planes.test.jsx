@@ -14,26 +14,25 @@ vi.mock('../servicios/servicioDatos', () => ({ servicioDatos: servicios }));
 
 const PLANES = [
   { codigo: 'basico', nombre: 'Básico', descripcion: 'Para empezar.', precio_mensual: 0, nivel_ia: 'basico',
-    limites: { cuentas_internas: 8, distritos: 1 },
+    limites: { cuentas_internas: 8 },
     funciones: { configuracion: false, auditoria: false, exportar_incidencias: false, exportar_auditoria: false } },
-  { codigo: 'municipal', nombre: 'Municipal', descripcion: 'Para un distrito.', precio_mensual: 199, nivel_ia: 'intermedio',
-    limites: { cuentas_internas: 25, distritos: 1 },
+  { codigo: 'municipal', nombre: 'Municipal', descripcion: 'Para la municipalidad.', precio_mensual: 199, nivel_ia: 'intermedio',
+    limites: { cuentas_internas: 25 },
     funciones: { configuracion: true, auditoria: true, exportar_incidencias: true, exportar_auditoria: false } },
-  { codigo: 'integral', nombre: 'Integral', descripcion: 'Dos distritos.', precio_mensual: 349, nivel_ia: 'avanzado',
-    limites: { cuentas_internas: 80, distritos: 2 },
+  { codigo: 'integral', nombre: 'Integral', descripcion: 'Todo incluido.', precio_mensual: 349, nivel_ia: 'avanzado',
+    limites: { cuentas_internas: 80 },
     funciones: { configuracion: true, auditoria: true, exportar_incidencias: true, exportar_auditoria: true } },
 ];
 
 function funcionesDe(plan) {
-  return { plan: plan.codigo, nombre: plan.nombre, funciones: plan.funciones, limites: plan.limites,
-    distritos_habilitados: [1] };
+  return { plan: plan.codigo, nombre: plan.nombre, funciones: plan.funciones, limites: plan.limites };
 }
 
 beforeEach(() => {
   Object.values(servicios).forEach((mock) => mock.mockReset());
   servicios.planes.mockResolvedValue({ planes: PLANES });
-  servicios.catalogos.mockResolvedValue({ distritos: [{ id: 1, nombre: 'Chimbote' }, { id: 2, nombre: 'Nuevo Chimbote' }] });
-  servicios.suscripcion.mockResolvedValue({ plan: PLANES[1], distritos_habilitados: [1],
+  servicios.catalogos.mockResolvedValue({ distritos: [{ id: 1, nombre: 'Nuevo Chimbote' }] });
+  servicios.suscripcion.mockResolvedValue({ plan: PLANES[1],
     uso: { periodo: '2026-12', reportes: 7 } });
   servicios.funciones.mockResolvedValue(funcionesDe(PLANES[0]));
   servicios.configuracion.mockResolvedValue([]);
@@ -49,24 +48,22 @@ it('la página pública muestra los tres planes con su precio', async () => {
   expect(screen.getAllByText('Exportar auditoría en CSV')).toHaveLength(1);
 });
 
-it('el administrador cambia de plan eligiendo los distritos permitidos', async () => {
+it('el administrador cambia de plan sin elegir distritos', async () => {
   servicios.cambiarPlan.mockResolvedValue({ mensaje: 'Plan actualizado.' });
   render(<MemoryRouter><MiPlan /></MemoryRouter>);
   await screen.findByText('Reportes este mes');
   expect(screen.getByText('7')).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Elegir Integral' }));
-  const nuevo = await screen.findByLabelText('Nuevo Chimbote');
-  fireEvent.click(nuevo);
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambio de plan' }));
-  await waitFor(() => expect(servicios.cambiarPlan).toHaveBeenCalledWith('integral', [1, 2]));
+  expect(screen.queryByText(/distrito/i)).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirmar cambio de plan' }));
+  await waitFor(() => expect(servicios.cambiarPlan).toHaveBeenCalledWith('integral'));
   await screen.findByText('Plan actualizado.');
 });
 
-it('con un plan de un distrito no deja marcar un segundo distrito', async () => {
-  render(<MemoryRouter><MiPlan /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole('button', { name: 'Elegir Básico' }));
-  const segundo = await screen.findByLabelText('Nuevo Chimbote');
-  expect(segundo.disabled).toBe(true);
+it('los planes ya no mencionan distritos', async () => {
+  render(<MemoryRouter><PaginaPlanes /></MemoryRouter>);
+  await screen.findByRole('heading', { name: 'Integral' });
+  expect(screen.queryByText(/distrito/i)).toBeNull();
 });
 
 it('la configuración se bloquea e indica desde qué plan está disponible', async () => {
