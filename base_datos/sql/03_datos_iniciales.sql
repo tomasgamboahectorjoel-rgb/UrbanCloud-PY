@@ -37,7 +37,6 @@ INSERT INTO uc_catalogos.estados_incidencia (nombre, created_at, updated_at) VAL
     ('Impedido', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 INSERT INTO uc_catalogos.distritos (nombre, provincia, departamento, created_at, updated_at) VALUES
-    ('Chimbote', 'Santa', 'Áncash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     ('Nuevo Chimbote', 'Santa', 'Áncash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 INSERT INTO uc_catalogos.configuraciones_sistema (clave, valor, descripcion, created_at, updated_at) VALUES

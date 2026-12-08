@@ -39,7 +39,6 @@ CREATE TABLE uc_suscripciones.planes (
 CREATE TABLE uc_suscripciones.suscripcion (
     id SMALLINT PRIMARY KEY CONSTRAINT suscripcion_unica CHECK (id = 1),
     plan_id SMALLINT NOT NULL REFERENCES uc_suscripciones.planes(id) ON DELETE RESTRICT,
-    distritos_habilitados JSONB NOT NULL CHECK (jsonb_typeof(distritos_habilitados) = 'array'),
     actualizado_por BIGINT,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -49,8 +48,6 @@ CREATE TABLE uc_suscripciones.historial_planes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     plan_anterior_id SMALLINT REFERENCES uc_suscripciones.planes(id) ON DELETE RESTRICT,
     plan_nuevo_id SMALLINT NOT NULL REFERENCES uc_suscripciones.planes(id) ON DELETE RESTRICT,
-    distritos_anteriores JSONB,
-    distritos_nuevos JSONB NOT NULL,
     usuario_id BIGINT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -72,26 +69,26 @@ ALTER TABLE uc_suscripciones.uso_mensual ENABLE ROW LEVEL SECURITY;
 INSERT INTO uc_suscripciones.planes
     (id, codigo, nombre, descripcion, precio_mensual, moneda, nivel_ia, limites, funciones, orden)
 VALUES
-    (1, 'basico', 'Básico', 'Para juntas vecinales y pilotos: un distrito y un equipo pequeño.',
+    (1, 'basico', 'Básico', 'Para juntas vecinales y pilotos: un equipo pequeño y las herramientas básicas.',
      0, 'PEN', 'basico',
-     '{"cuentas_internas": 8, "distritos": 1}',
+     '{"cuentas_internas": 8}',
      '{"configuracion": false, "auditoria": false, "exportar_incidencias": false, "exportar_auditoria": false}',
      1),
-    (2, 'municipal', 'Municipal', 'Para una municipalidad distrital: un distrito, más personal y herramientas de gestión.',
+    (2, 'municipal', 'Municipal', 'Para una municipalidad distrital: más personal y herramientas de gestión.',
      199, 'PEN', 'intermedio',
-     '{"cuentas_internas": 25, "distritos": 1}',
+     '{"cuentas_internas": 25}',
      '{"configuracion": true, "auditoria": true, "exportar_incidencias": true, "exportar_auditoria": false}',
      2),
-    (3, 'integral', 'Integral', 'Para quien atiende Chimbote y Nuevo Chimbote: ambos distritos y todas las herramientas.',
+    (3, 'integral', 'Integral', 'Para quien necesita todo: el mayor equipo, la IA más avanzada y todas las herramientas.',
      349, 'PEN', 'avanzado',
-     '{"cuentas_internas": 80, "distritos": 2}',
+     '{"cuentas_internas": 80}',
      '{"configuracion": true, "auditoria": true, "exportar_incidencias": true, "exportar_auditoria": true}',
      3);
 
--- La instalación actual atiende ambos distritos (ids 1 y 2 de uc_catalogos.distritos,
--- creados por 03_datos_iniciales.sql), así que arranca en Integral y nada cambia al instalar.
-INSERT INTO uc_suscripciones.suscripcion (id, plan_id, distritos_habilitados)
-VALUES (1, 3, '[1, 2]');
+-- La instalación arranca en Integral, así que nada cambia al instalar. La plataforma atiende un solo
+-- distrito (Nuevo Chimbote), por eso los planes ya no limitan ni eligen distritos.
+INSERT INTO uc_suscripciones.suscripcion (id, plan_id)
+VALUES (1, 3);
 
 CREATE TEMP TABLE claves_uc_suscripciones (rol text PRIMARY KEY, clave text NOT NULL);
 DO $$ DECLARE r text; p text; BEGIN

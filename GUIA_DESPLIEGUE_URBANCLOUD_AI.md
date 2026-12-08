@@ -41,7 +41,7 @@ flowchart LR
 | Evidencias | `evidencias/Dockerfile` | 8005 | Lectura protegida desde bucket privado |
 | Incidencias | `incidencias/Dockerfile` | 8007 | Reportes, foto, IA y acciones de operación |
 | Asignaciones/flujo | `asignaciones_flujo/Dockerfile` | 8008 | Consultas de asignación y seguimiento; exportación CSV de incidencias |
-| Suscripciones | `suscripciones/Dockerfile` | 8009 | Planes, plan vigente, distritos habilitados y uso mensual |
+| Suscripciones | `suscripciones/Dockerfile` | 8009 | Planes, plan vigente y uso mensual |
 | Despachador, opcional | `incidencias/Dockerfile` | sin HTTP propio | Consumir outbox si se activa `EVENTOS_ASINCRONOS=true` |
 
 Cada servicio HTTP ofrece `GET /health` en su propio puerto. Un 200 de salud indica proceso activo, no garantiza conexión al proveedor externo: verificar dependencias aparte. El puerto 8000 del monolito no participa. La IA es la API externa existente; el Operador conserva la revisión humana de su propuesta.
