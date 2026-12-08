@@ -32,6 +32,7 @@ def cliente():
         identidad_url="http://identidad:8006",
         incidencias_url="http://incidencias:8007",
         flujo_url="http://flujo:8008",
+        suscripciones_url="http://suscripciones:8009",
     )
     with TestClient(crear_app(config, httpx.ASGITransport(app=destinos))) as sesion:
         yield sesion
@@ -44,6 +45,12 @@ def cliente():
     ("GET", "/catalogos", "catalogos"),
     ("GET", "/notificaciones", "notificaciones"),
     ("GET", "/administracion/auditoria", "auditoria"),
+    ("GET", "/administracion/auditoria/exportar", "auditoria"),
+    ("GET", "/administracion/incidencias/exportar", "flujo"),
+    ("GET", "/planes", "suscripciones"),
+    ("GET", "/suscripcion", "suscripciones"),
+    ("GET", "/suscripcion/funciones", "suscripciones"),
+    ("PATCH", "/suscripcion", "suscripciones"),
     ("GET", "/dashboard", "identidad"),
     ("POST", "/login", "identidad"),
     ("GET", "/incidencias", "incidencias"),
@@ -60,6 +67,14 @@ def test_enrutamiento_sin_monolito(cliente, metodo, ruta, origen):
     assert respuesta.json()["origen"] == origen
     assert respuesta.json()["cookie"] == "uc_access=ejemplo"
     assert respuesta.json()["csrf"] == "csrf"
+
+
+@pytest.mark.parametrize(("metodo", "ruta"), [
+    ("GET", "/interno/plan"), ("POST", "/interno/uso"), ("POST", "/suscripcion"),
+    ("DELETE", "/suscripcion"),
+])
+def test_rutas_internas_de_suscripciones_no_se_exponen(cliente, metodo, ruta):
+    assert cliente.request(metodo, ruta).status_code == 404
 
 
 def test_ruta_desconocida_devuelve_404(cliente):

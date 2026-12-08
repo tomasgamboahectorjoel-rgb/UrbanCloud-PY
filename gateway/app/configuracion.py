@@ -1,4 +1,4 @@
-"""Orígenes HTTP de los siete servicios; no existe ruta al monolito."""
+"""Orígenes HTTP de los ocho servicios; no existe ruta al monolito."""
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +16,7 @@ class Configuracion:
     identidad_url: str = "http://127.0.0.1:8006"
     incidencias_url: str = "http://127.0.0.1:8007"
     flujo_url: str = "http://127.0.0.1:8008"
+    suscripciones_url: str = "http://127.0.0.1:8009"
 
 
 def validar_origen(valor: str, nombre: str) -> str:
@@ -35,8 +36,8 @@ def configurar() -> Configuracion:
     if conexion <= 0 or lectura <= 0:
         raise ValueError("Los timeouts del Gateway deben ser positivos.")
     nombres = ("CATALOGOS", "NOTIFICACIONES", "AUDITORIA", "EVIDENCIAS",
-               "IDENTIDAD", "INCIDENCIAS", "FLUJO")
+               "IDENTIDAD", "INCIDENCIAS", "FLUJO", "SUSCRIPCIONES")
     urls = {nombre.lower() + "_url": validar_origen(
         os.getenv(nombre + "_URL", f"http://127.0.0.1:{puerto}"), nombre + "_URL")
-        for nombre, puerto in zip(nombres, (8002, 8003, 8004, 8005, 8006, 8007, 8008))}
+        for nombre, puerto in zip(nombres, (8002, 8003, 8004, 8005, 8006, 8007, 8008, 8009))}
     return Configuracion(conexion, lectura, **urls)

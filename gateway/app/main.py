@@ -1,4 +1,4 @@
-"""Gateway HTTP de UrbanCloud AI para los siete microservicios."""
+"""Gateway HTTP de UrbanCloud AI para los ocho microservicios."""
 
 import logging
 import re
@@ -79,8 +79,18 @@ def crear_app(configuracion: Configuracion | None = None,
             or (ruta.startswith("/notificaciones/") and ruta.endswith("/leer"))
         )
         usar_auditoria = (
-            ruta == "/administracion/auditoria"
+            ruta in {"/administracion/auditoria", "/administracion/auditoria/exportar"}
             and solicitud.method == "GET"
+        )
+        usar_suscripciones = (
+            (solicitud.method == "GET" and ruta in {
+                "/planes", "/suscripcion", "/suscripcion/funciones",
+            })
+            or (solicitud.method == "PATCH" and ruta == "/suscripcion")
+        )
+        usar_exportacion = (
+            solicitud.method == "GET"
+            and ruta == "/administracion/incidencias/exportar"
         )
         usar_evidencias = (
             solicitud.method == "GET"
@@ -131,8 +141,10 @@ def crear_app(configuracion: Configuracion | None = None,
             origen = config.evidencias_url
         elif usar_incidencias:
             origen = config.incidencias_url
-        elif usar_flujo:
+        elif usar_flujo or usar_exportacion:
             origen = config.flujo_url
+        elif usar_suscripciones:
+            origen = config.suscripciones_url
         elif usar_catalogos:
             origen = config.catalogos_url
         elif usar_notificaciones:
