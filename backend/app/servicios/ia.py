@@ -52,11 +52,14 @@ def analizar(imagen: bytes, titulo: str, descripcion: str) -> dict:
         raise ErrorIntegracionIA
     cuerpo = {"imagen": base64.b64encode(imagen).decode("ascii"),
               "titulo": titulo, "descripcion": descripcion}
+    cabeceras = {"Accept": "application/json"}
+    if config.analisis_ia_clave:
+        cabeceras["x-urbancloud-key"] = config.analisis_ia_clave
     for intento in range(config.analisis_ia_reintentos + 1):
         try:
             with httpx.Client(timeout=config.analisis_ia_timeout, follow_redirects=False) as cliente:
                 respuesta = cliente.post(config.analisis_ia_url, json=cuerpo,
-                                        headers={"Accept": "application/json"})
+                                        headers=cabeceras)
         except httpx.RequestError:
             if intento >= config.analisis_ia_reintentos:
                 raise ErrorIntegracionIA from None

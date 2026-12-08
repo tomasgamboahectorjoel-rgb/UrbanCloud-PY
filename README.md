@@ -21,6 +21,7 @@ El repositorio no incluye `pyproject.toml` a propósito: Vercel exige una secci�
 | `STORAGE_BACKEND` | `s3` |
 | `S3_BUCKET`, `S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | Datos de **S3 Connection** de Supabase |
 | `PUBLIC_FRONTEND_URL` | Dirección HTTPS de la interfaz: `https://www.urbancloudai.site` |
+| `ANALISIS_IA_CLAVE` | Clave interna del clasificador de IA (la misma `INTERNAL_API_KEY` del proyecto del clasificador en Vercel). Sin ella el clasificador responde 401 y no se pueden crear reportes |
 | `RESEND_API_KEY` | Opcional, para enviar correos de verificación y recuperación |
 | `DOCS_ENABLED` | Opcional. En producción la documentación de la API (`/docs`) está desactivada; con `true` se publica |
 
