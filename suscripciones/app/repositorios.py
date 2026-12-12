@@ -179,10 +179,16 @@ def listar_pagos(motor: Engine, limite: int = 20) -> list[dict]:
     return [_pago(fila) for fila in filas]
 
 
-def buscar_pago(motor: Engine, pago_id: uuid.UUID) -> dict | None:
+def buscar_pago(motor: Engine, pago_id: uuid.UUID,
+                pago_externo_id: str | None = None) -> dict | None:
+    """Un cobro por su referencia. Si se pagó dos veces, el número de pago elige el registro."""
     with motor.connect() as conexion:
         fila = conexion.execute(
             _consulta_pagos().where(pagos.c.id == pago_id)).mappings().first()
+        if fila and pago_externo_id:
+            fila = conexion.execute(_consulta_pagos().where(
+                pagos.c.preferencia_id == fila["preferencia_id"],
+                pagos.c.pago_externo_id == pago_externo_id)).mappings().first() or fila
     return _pago(fila) if fila else None
 
 
@@ -196,6 +202,23 @@ def _coincide(pago, datos: dict) -> bool:
             and abs(monto - float(pago["monto"])) < 0.005)
 
 
+def _registrar_repetido(conexion, pago, externo: str) -> uuid.UUID | None:
+    """Otro pago aprobado sobre un cobro ya cobrado: también es dinero recibido.
+
+    Devuelve el registro nuevo, o None si ese pago ya estaba anotado.
+    """
+    anotado = conexion.scalar(select(pagos.c.id).where(pagos.c.pago_externo_id == externo))
+    if anotado is not None:
+        return None
+    nuevo_id, instante = uuid.uuid4(), ahora()
+    conexion.execute(pagos.insert().values(
+        id=nuevo_id, plan_id=pago["plan_id"], periodo=pago["periodo"],
+        usuario_id=pago["usuario_id"], monto=pago["monto"], moneda=pago["moneda"],
+        estado="PENDIENTE", preferencia_id=pago["preferencia_id"],
+        created_at=instante, updated_at=instante))
+    return nuevo_id
+
+
 def confirmar_pago(motor: Engine, pago_id: uuid.UUID, datos: dict) -> dict | None:
     """Aplica lo que la pasarela dice de un pago. Devuelve el cambio de plan si lo activó.
 
@@ -207,11 +230,20 @@ def confirmar_pago(motor: Engine, pago_id: uuid.UUID, datos: dict) -> dict | Non
         pago = conexion.execute(
             select(pagos).where(pagos.c.id == pago_id).with_for_update()
         ).mappings().first()
-        if pago is None or pago["estado"] == "APROBADO" or not _coincide(pago, datos):
+        if pago is None or not _coincide(pago, datos):
             return None
+        externo = str(datos.get("id") or "")
+        destino = pago_id
+        if pago["estado"] == "APROBADO":
+            # La fila original está bloqueada: dos avisos del segundo pago no lo anotan dos veces.
+            if estado != "APROBADO" or not externo or externo == pago["pago_externo_id"]:
+                return None
+            destino = _registrar_repetido(conexion, pago, externo)
+            if destino is None:
+                return None
         instante = ahora()
         cambios = {"estado": estado, "updated_at": instante,
-                   "pago_externo_id": str(datos.get("id")),
+                   "pago_externo_id": externo or None,
                    "detalle": str(datos.get("status_detail") or "")[:80] or None}
         activacion = None
         if estado == "APROBADO":
@@ -240,5 +272,5 @@ def confirmar_pago(motor: Engine, pago_id: uuid.UUID, datos: dict) -> dict | Non
                           "monto": float(pago["monto"]), "moneda": pago["moneda"].strip(),
                           "vence_el": vence.isoformat()},
             }
-        conexion.execute(update(pagos).where(pagos.c.id == pago_id).values(**cambios))
+        conexion.execute(update(pagos).where(pagos.c.id == destino).values(**cambios))
     return activacion

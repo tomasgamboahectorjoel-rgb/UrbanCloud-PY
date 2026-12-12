@@ -223,23 +223,30 @@ def crear_app(config: Configuracion | None = None,
         pago = await run_in_threadpool(con_base, lambda: repositorios.buscar_pago(motor, pago_id))
         if pago is None:
             raise HTTPException(404, "No encontramos lo que buscas.")
-        if pago["estado"] != "APROBADO":
-            try:
-                hallado = None
-                if datos.pago_externo_id:
-                    hallado = await cobro.consultar(datos.pago_externo_id)
-                if not hallado or str(hallado.get("external_reference")) != str(pago_id):
-                    intentos = await cobro.buscar(str(pago_id))
-                    hallado = next((i for i in intentos if i.get("status") == "approved"),
-                                   intentos[0] if intentos else None)
-            except ErrorPasarela as error:
-                registro.warning("No se pudo verificar el pago: %s", error)
-                raise HTTPException(503, PASARELA_NO_DISPONIBLE) from None
-            if hallado:
-                await confirmar(solicitud, pago_id, hallado)
-                pago = await run_in_threadpool(
-                    con_base, lambda: repositorios.buscar_pago(motor, pago_id))
-        return pago
+        aprobado = pago["estado"] == "APROBADO"
+        # Un cobro aprobado solo se vuelve a consultar si llega un número de pago: puede ser otro.
+        if aprobado and not datos.pago_externo_id:
+            return pago
+        try:
+            hallados = []
+            if datos.pago_externo_id:
+                uno = await cobro.consultar(datos.pago_externo_id)
+                if uno and str(uno.get("external_reference")) == str(pago_id):
+                    hallados = [uno]
+            if not aprobado and not any(i.get("status") == "approved" for i in hallados):
+                intentos = await cobro.buscar(str(pago_id))
+                # Todos los aprobados, del más antiguo al más reciente: cada uno se acredita.
+                hallados = ([i for i in intentos if i.get("status") == "approved"][::-1]
+                            or intentos[:1] or hallados)
+        except ErrorPasarela as error:
+            registro.warning("No se pudo verificar el pago: %s", error)
+            if aprobado:
+                return pago
+            raise HTTPException(503, PASARELA_NO_DISPONIBLE) from None
+        for hallado in hallados:
+            await confirmar(solicitud, pago_id, hallado)
+        return await run_in_threadpool(con_base, lambda: repositorios.buscar_pago(
+            motor, pago_id, datos.pago_externo_id))
 
     @app.post("/pagos/aviso", tags=["Pagos"])
     async def aviso_de_pago(solicitud: Request):

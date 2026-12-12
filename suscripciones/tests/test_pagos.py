@@ -194,6 +194,47 @@ def test_rechazado_no_activa_y_un_reintento_si(entorno):
     assert actual(cliente)["plan"]["codigo"] == "municipal"
 
 
+@pytest.mark.parametrize("por_aviso", [False, True])
+def test_un_segundo_pago_del_mismo_cobro_tambien_se_acredita_una_vez(entorno, por_aviso):
+    cliente, motor, falsa = entorno
+    pago_id = cobrar(cliente).json()["id"]
+    primero = falsa.pagar(pago_id)
+    verificar(cliente, pago_id, pago_externo_id=primero)
+    segundo = falsa.pagar(pago_id)
+    for _ in range(2):  # repetir el aviso o la verificación no vuelve a sumar
+        if por_aviso:
+            respuesta = cliente.post(f"/pagos/aviso?data.id={segundo}&type=payment",
+                                     headers=_firmar(segundo))
+        else:
+            respuesta = verificar(cliente, pago_id, pago_externo_id=segundo)
+        assert respuesta.status_code == 200
+    estado = actual(cliente)
+    assert 59.9 < dias_hasta(estado["vence_en"]) <= 60
+    assert [(f["estado"], f["monto"]) for f in filas(motor, pagos)] == [("APROBADO", 199)] * 2
+    assert len(falsa.auditoria) == 2
+    assert verificar(cliente, pago_id, pago_externo_id=segundo).json()["vence_en"] == estado["vence_en"]
+
+
+def test_dos_aprobados_sin_aviso_se_acreditan_al_verificar(entorno):
+    cliente, _, falsa = entorno
+    pago_id = cobrar(cliente).json()["id"]
+    falsa.pagar(pago_id)
+    falsa.pagar(pago_id)
+    assert verificar(cliente, pago_id).json()["estado"] == "APROBADO"
+    assert 59.9 < dias_hasta(actual(cliente)["vence_en"]) <= 60
+
+
+def test_sobre_un_cobro_aprobado_un_rechazo_o_una_pasarela_caida_no_cambian_nada(entorno):
+    cliente, motor, falsa = entorno
+    pago_id = cobrar(cliente).json()["id"]
+    verificar(cliente, pago_id, pago_externo_id=falsa.pagar(pago_id))
+    rechazo = falsa.pagar(pago_id, "rejected")
+    assert verificar(cliente, pago_id, pago_externo_id=rechazo).json()["estado"] == "APROBADO"
+    falsa.caida = True
+    assert verificar(cliente, pago_id, pago_externo_id=rechazo).json()["estado"] == "APROBADO"
+    assert len(filas(motor, pagos)) == 1
+
+
 @pytest.mark.parametrize("trampa", [{"monto": 1}, {"moneda": "USD"}])
 def test_un_pago_que_no_coincide_no_activa(entorno, trampa):
     cliente, _, falsa = entorno
