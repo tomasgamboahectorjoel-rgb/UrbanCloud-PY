@@ -451,10 +451,8 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
             : 'Pago simulado: no se realiza ningún cobro.'}</p>}
         <Aviso mensaje={perdida()} tipo="advertencia" />
         <Lista plan={elegido} />
-        {cobra && <p className="nota-plan">
-          {actual.minutos_enlace > 0 && `El enlace de pago vence en ${actual.minutos_enlace} ${
-            actual.minutos_enlace === 1 ? 'minuto' : 'minutos'}. `}
-          Modo de prueba: no se realiza ningún cobro real.</p>}
+        {cobra && actual.minutos_enlace > 0 && <p className="nota-plan">
+          El enlace de pago vence en {actual.minutos_enlace} {actual.minutos_enlace === 1 ? 'minuto' : 'minutos'}.</p>}
         <div className="acciones-encabezado">
           <button type="button" className="btn btn-primary" disabled={guardando} onClick={confirmar}>
             {cobra ? (guardando ? 'Abriendo el pago…' : 'Ir a pagar')
