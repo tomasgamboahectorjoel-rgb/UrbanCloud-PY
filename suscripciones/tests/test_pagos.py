@@ -256,7 +256,9 @@ def test_el_enlace_de_pago_vence_y_no_admite_efectivo(entorno):
     cobrar(cliente)
     cobro = falsa.cobros[0]
     assert cobro["expiration_time"] == "PT5M"
-    assert cobro["config"]["payment_method"]["not_allowed_types"] == ["ticket", "atm"]
+    medios = cobro["config"]["payment_method"]
+    assert medios["not_allowed_types"] == ["ticket", "atm"]
+    assert medios["not_allowed_ids"] == ["pagoefectivo_atm", "paycash"]
     assert actual(cliente)["minutos_enlace"] == 5
 
 
