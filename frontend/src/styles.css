@@ -1973,6 +1973,51 @@ small,.muted {
   color: var(--muted);
 }
 
+.selector-periodo {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.selector-periodo button {
+  border: 0;
+  border-radius: 9px;
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.selector-periodo button[aria-pressed='true'] {
+  background: var(--blue);
+  color: white;
+}
+
+.precio-equivalente {
+  display: block;
+  color: var(--muted);
+}
+
+.resumen-pago {
+  margin: 0 0 8px;
+}
+
+.historial-pagos {
+  margin-top: 22px;
+}
+
+.historial-pagos h2 {
+  font-size: 16px;
+}
+
 .pagina-publica {
   min-height: 100vh;
 }

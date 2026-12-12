@@ -40,6 +40,10 @@ export const servicioDatos = {
   suscripcion: () => servicioHttp.obtener('/suscripcion'),
   funciones: () => servicioHttp.obtener('/suscripcion/funciones'),
   cambiarPlan: (plan) => servicioHttp.cambiar('/suscripcion', { plan }),
+  pagos: () => servicioHttp.obtener('/suscripcion/pagos'),
+  crearPago: (plan, periodo) => servicioHttp.publicar('/suscripcion/pagos', { plan, periodo }),
+  verificarPago: (id, pagoExterno) => servicioHttp.publicar(`/suscripcion/pagos/${id}/verificar`,
+    pagoExterno ? { pago_externo_id: pagoExterno } : {}),
   exportarIncidencias: () => servicioHttp.descargar('/administracion/incidencias/exportar'),
   exportarAuditoria: () => servicioHttp.descargar('/administracion/auditoria/exportar'),
 };

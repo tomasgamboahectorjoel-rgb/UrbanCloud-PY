@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { rutasPorRol, usarSesion } from '../contexto/Sesion';
 import { LogoMarca } from '../componentes/LogoMarca';
 import '../estilos/portada.css';
@@ -154,6 +154,7 @@ export function Portada({ children }) {
           <nav className={`lp-navlinks${menuAbierto ? ' lp-open' : ''}`} aria-label="Navegación principal">
             {[['#donde', 'Dónde puedes utilizarlo'], ['#recorrido', 'Cómo se atiende'], ['#ia', 'Cómo ayuda la IA']].map(([destino, texto]) =>
               <a key={destino} href={destino} onClick={() => establecerMenuAbierto(false)}>{texto}</a>)}
+            <Link to="/planes">Planes</Link>
           </nav>
           <div className="lp-navright">
             <button type="button" className="lp-text-btn" onClick={irLogin}>Iniciar sesión</button>
