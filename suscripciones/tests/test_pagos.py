@@ -235,6 +235,35 @@ def test_sobre_un_cobro_aprobado_un_rechazo_o_una_pasarela_caida_no_cambian_nada
     assert len(filas(motor, pagos)) == 1
 
 
+def test_el_enlace_de_pago_vence_y_no_admite_efectivo(entorno):
+    cliente, _, falsa = entorno
+    cobrar(cliente)
+    cobro = falsa.preferencias[0]
+    assert cobro["expires"] is True
+    assert cobro["expiration_date_to"].endswith("-05:00")
+    assert 4.9 / 1440 < dias_hasta(cobro["expiration_date_to"]) <= 5 / 1440
+    assert dias_hasta(cobro["expiration_date_from"]) < 0
+    assert cobro["payment_methods"]["excluded_payment_types"] == [{"id": "ticket"}, {"id": "atm"}]
+    assert actual(cliente)["minutos_enlace"] == 5
+
+
+def test_el_historial_distingue_el_enlace_vencido_del_pago_en_curso(entorno):
+    cliente, motor, falsa = entorno
+    sin_pagar, en_curso, sin_aviso = [cobrar(cliente).json()["id"] for _ in range(3)]
+    verificar(cliente, en_curso, pago_externo_id=falsa.pagar(en_curso, "pending"))
+    falsa.pagar(sin_aviso)
+    vencidos = lambda: {p["id"]: p["enlace_vencido"]
+                        for p in cliente.get("/suscripcion/pagos").json()["pagos"]}
+    assert set(vencidos().values()) == {False}
+    with motor.begin() as db:
+        db.execute(update(pagos).values(created_at=datetime.now(timezone.utc) - timedelta(minutes=6)))
+    assert vencidos() == {sin_pagar: True, en_curso: False, sin_aviso: True}
+    assert verificar(cliente, sin_pagar).json()["enlace_vencido"] is True
+    # Pagado a tiempo pero sin aviso: verificar después del plazo lo acredita igual.
+    respuesta = verificar(cliente, sin_aviso).json()
+    assert respuesta["estado"] == "APROBADO" and respuesta["enlace_vencido"] is False
+
+
 @pytest.mark.parametrize("trampa", [{"monto": 1}, {"moneda": "USD"}])
 def test_un_pago_que_no_coincide_no_activa(entorno, trampa):
     cliente, _, falsa = entorno
@@ -356,9 +385,14 @@ def test_con_pagos_apagados_todo_queda_como_antes():
     ({"MP_ACCESS_TOKEN": "t", "PUBLIC_FRONTEND_URL": PUBLICA}, "MP_WEBHOOK_SECRET"),
     ({"MP_ACCESS_TOKEN": "t", "PUBLIC_FRONTEND_URL": PUBLICA, "MP_WEBHOOK_SECRET": "s",
       "MP_API_URL": "https://otro.ejemplo"}, "MP_API_URL"),
+    ({"MP_ACCESS_TOKEN": "t", "PUBLIC_FRONTEND_URL": PUBLICA, "MP_WEBHOOK_SECRET": "s",
+      "PAGOS_MINUTOS_ENLACE": "0"}, "PAGOS_MINUTOS_ENLACE"),
+    ({"MP_ACCESS_TOKEN": "t", "PUBLIC_FRONTEND_URL": PUBLICA, "MP_WEBHOOK_SECRET": "s",
+      "PAGOS_MINUTOS_ENLACE": "cinco"}, "PAGOS_MINUTOS_ENLACE"),
 ])
 def test_los_pagos_no_arrancan_mal_configurados(monkeypatch, variables, falla):
-    for nombre in ("MP_ACCESS_TOKEN", "PUBLIC_FRONTEND_URL", "MP_WEBHOOK_SECRET", "MP_API_URL"):
+    for nombre in ("MP_ACCESS_TOKEN", "PUBLIC_FRONTEND_URL", "MP_WEBHOOK_SECRET", "MP_API_URL",
+                   "PAGOS_MINUTOS_ENLACE"):
         monkeypatch.delenv(nombre, raising=False)
     monkeypatch.setenv("PAGOS_ACTIVOS", "true")
     for nombre, valor in variables.items():

@@ -167,7 +167,8 @@ def crear_app(config: Configuracion | None = None,
     @app.get("/suscripcion", tags=["Suscripción"])
     def ver_suscripcion(solicitud: Request, _admin: dict = Depends(exigir_administrador)):
         actual = con_base(lambda: repositorios.suscripcion_actual(solicitud.app.state.motor))
-        return {**actual, "pagos_activos": config.pagos_activos}
+        return {**actual, "pagos_activos": config.pagos_activos,
+                "minutos_enlace": config.minutos_enlace}
 
     @app.get("/suscripcion/funciones", tags=["Suscripción"])
     def ver_funciones(solicitud: Request, _usuario: dict = Depends(sesion)):
@@ -212,7 +213,8 @@ def crear_app(config: Configuracion | None = None,
 
     @app.get("/suscripcion/pagos", tags=["Pagos"])
     def ver_pagos(solicitud: Request, _admin: dict = Depends(exigir_administrador)):
-        return {"pagos": con_base(lambda: repositorios.listar_pagos(solicitud.app.state.motor))}
+        return {"pagos": con_base(lambda: repositorios.listar_pagos(
+            solicitud.app.state.motor, config.minutos_enlace))}
 
     @app.post("/suscripcion/pagos/{pago_id}/verificar", tags=["Pagos"])
     async def verificar_pago(solicitud: Request, pago_id: uuid.UUID, datos: Verificacion,
@@ -220,7 +222,8 @@ def crear_app(config: Configuracion | None = None,
         """Pregunta a la pasarela por el pago: no depende de que llegue su aviso."""
         cobro = pasarela(solicitud)
         motor = solicitud.app.state.motor
-        pago = await run_in_threadpool(con_base, lambda: repositorios.buscar_pago(motor, pago_id))
+        pago = await run_in_threadpool(con_base, lambda: repositorios.buscar_pago(
+            motor, pago_id, config.minutos_enlace))
         if pago is None:
             raise HTTPException(404, "No encontramos lo que buscas.")
         aprobado = pago["estado"] == "APROBADO"
@@ -246,7 +249,7 @@ def crear_app(config: Configuracion | None = None,
         for hallado in hallados:
             await confirmar(solicitud, pago_id, hallado)
         return await run_in_threadpool(con_base, lambda: repositorios.buscar_pago(
-            motor, pago_id, datos.pago_externo_id))
+            motor, pago_id, config.minutos_enlace, datos.pago_externo_id))
 
     @app.post("/pagos/aviso", tags=["Pagos"])
     async def aviso_de_pago(solicitud: Request):

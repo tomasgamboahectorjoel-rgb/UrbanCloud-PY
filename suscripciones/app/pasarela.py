@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import re
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 import httpx
@@ -11,6 +12,9 @@ from .configuracion import Configuracion, es_local
 
 ESPERA = 10
 ID_DE_PAGO = re.compile(r"[0-9]{1,30}")
+ZONA = timezone(timedelta(hours=-5))  # Lima
+# El efectivo se paga días después y se saltaría el vencimiento del enlace.
+SIN_EFECTIVO = [{"id": "ticket"}, {"id": "atm"}]
 
 
 class ErrorPasarela(Exception):
@@ -46,7 +50,13 @@ class MercadoPago:
                           moneda: str) -> tuple[str, str]:
         """Crea la preferencia y devuelve su identificador y la página donde se paga."""
         regreso = f"{self._config.url_publica}/administrador/plan?pago={referencia}"
+        ahora = datetime.now(ZONA)
         datos = {
+            "expires": True,
+            "expiration_date_from": (ahora - timedelta(minutes=1)).isoformat(timespec="milliseconds"),
+            "expiration_date_to": (ahora + timedelta(minutes=self._config.minutos_enlace)
+                                   ).isoformat(timespec="milliseconds"),
+            "payment_methods": {"excluded_payment_types": SIN_EFECTIVO},
             "items": [{"id": referencia, "title": titulo, "quantity": 1,
                        "currency_id": moneda, "unit_price": monto}],
             "external_reference": referencia,

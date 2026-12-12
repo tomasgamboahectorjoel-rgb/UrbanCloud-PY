@@ -157,8 +157,12 @@ def guardar_pago(motor: Engine, pago_id: uuid.UUID, usuario_id: int, cotizacion:
             created_at=instante, updated_at=instante))
 
 
-def _pago(fila) -> dict:
+def _pago(fila, minutos_enlace: int) -> dict:
+    # Sin ningún pago informado y con el plazo cumplido: ese enlace ya no se puede usar.
+    vencido = (fila["estado"] == "PENDIENTE" and not fila["pago_externo_id"]
+               and _utc(fila["created_at"]) + timedelta(minutes=minutos_enlace) <= ahora())
     return {
+        "enlace_vencido": vencido,
         "id": str(fila["id"]), "plan": fila["codigo"], "nombre": fila["nombre"],
         "periodo": fila["periodo"], "monto": float(fila["monto"]),
         "moneda": fila["moneda"].strip(), "estado": fila["estado"],
@@ -171,15 +175,15 @@ def _consulta_pagos():
         planes, planes.c.id == pagos.c.plan_id)
 
 
-def listar_pagos(motor: Engine, limite: int = 20) -> list[dict]:
+def listar_pagos(motor: Engine, minutos_enlace: int, limite: int = 20) -> list[dict]:
     with motor.connect() as conexion:
         filas = conexion.execute(
             _consulta_pagos().order_by(pagos.c.created_at.desc()).limit(limite)
         ).mappings().all()
-    return [_pago(fila) for fila in filas]
+    return [_pago(fila, minutos_enlace) for fila in filas]
 
 
-def buscar_pago(motor: Engine, pago_id: uuid.UUID,
+def buscar_pago(motor: Engine, pago_id: uuid.UUID, minutos_enlace: int,
                 pago_externo_id: str | None = None) -> dict | None:
     """Un cobro por su referencia. Si se pagó dos veces, el número de pago elige el registro."""
     with motor.connect() as conexion:
@@ -189,7 +193,7 @@ def buscar_pago(motor: Engine, pago_id: uuid.UUID,
             fila = conexion.execute(_consulta_pagos().where(
                 pagos.c.preferencia_id == fila["preferencia_id"],
                 pagos.c.pago_externo_id == pago_externo_id)).mappings().first() or fila
-    return _pago(fila) if fila else None
+    return _pago(fila, minutos_enlace) if fila else None
 
 
 def _coincide(pago, datos: dict) -> bool:
