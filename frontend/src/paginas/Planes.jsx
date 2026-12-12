@@ -213,6 +213,9 @@ export function BotonExportar({ funcion, descargar, archivo, etiqueta, funciones
 }
 
 function avisoDeResultado(pago) {
+  if (pago.enlace_vencido) {
+    return { tipo: 'advertencia', texto: 'El enlace de pago venció y no se registró ningún pago. Si quieres pagar, genera uno nuevo.' };
+  }
   if (pago.estado === 'APROBADO') {
     return { tipo: 'exito', texto: `Pago aprobado: el plan ${pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.` };
   }
@@ -230,7 +233,8 @@ function HistorialPagos({ alVerificar, ocupado }) {
       {datos?.pagos?.length ? <div className="tarjeta tabla-contenedor"><table>
         <thead><tr><th>Fecha</th><th>Plan</th><th>Periodo</th><th>Monto</th><th>Estado</th><th></th></tr></thead>
         <tbody>{datos.pagos.map((pago) => {
-          const [etiqueta, tono] = ESTADOS_PAGO[pago.estado] || [pago.estado, 'azul'];
+          const [etiqueta, tono] = pago.enlace_vencido ? ['Vencido', 'azul']
+            : ESTADOS_PAGO[pago.estado] || [pago.estado, 'azul'];
           return <tr key={pago.id}>
             <td>{fecha(pago.fecha)}</td><td>{pago.nombre}</td><td>{NOMBRE_PERIODO[pago.periodo]}</td>
             <td>{soles(pago.monto)}</td><td><span className={`insignia insignia-${tono}`}>{etiqueta}</span></td>
@@ -448,7 +452,10 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
             : 'Pago simulado: no se realiza ningún cobro.'}</p>}
         <Aviso mensaje={perdida()} tipo="advertencia" />
         <Lista plan={elegido} />
-        {cobra && <p className="nota-plan">Modo de prueba: no se realiza ningún cobro real.</p>}
+        {cobra && <p className="nota-plan">
+          {actual.minutos_enlace > 0 && `El enlace de pago vence en ${actual.minutos_enlace} ${
+            actual.minutos_enlace === 1 ? 'minuto' : 'minutos'}. `}
+          Modo de prueba: no se realiza ningún cobro real.</p>}
         <div className="acciones-encabezado">
           <button type="button" className="btn btn-primary" disabled={guardando} onClick={confirmar}>
             {cobra ? (guardando ? 'Abriendo el pago…' : 'Ir a pagar')

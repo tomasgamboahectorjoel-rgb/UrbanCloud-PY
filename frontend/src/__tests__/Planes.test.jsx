@@ -31,7 +31,7 @@ function funcionesDe(plan) {
 }
 
 function suscripcion(extra = {}) {
-  servicios.suscripcion.mockResolvedValue({ plan: BASICO, pagos_activos: true, periodo: null,
+  servicios.suscripcion.mockResolvedValue({ plan: BASICO, pagos_activos: true, minutos_enlace: 5, periodo: null,
     uso: { periodo: '2026-12', reportes: 7 }, vence_en: null, plan_vencido: null, ...extra });
 }
 
@@ -196,6 +196,22 @@ it('un pago pendiente se puede verificar desde el historial', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Verificar' }));
   await screen.findByText(/todavía no está confirmado/);
   expect(servicios.verificarPago).toHaveBeenCalledWith('p9', undefined);
+});
+
+it('antes de pagar dice cuánto dura el enlace', async () => {
+  abrir('/administrador/plan/elegir?plan=municipal');
+  await screen.findByText(/El enlace de pago vence en 5 minutos\./);
+});
+
+it('un intento con el enlace vencido se muestra así y al verificar lo explica', async () => {
+  const vencido = { id: 'p9', plan: 'municipal', nombre: 'Municipal', periodo: 'mensual', monto: 199,
+    estado: 'PENDIENTE', enlace_vencido: true, fecha: '2026-12-12T12:00:00+00:00' };
+  servicios.pagos.mockResolvedValue({ pagos: [vencido] });
+  servicios.verificarPago.mockResolvedValue(vencido);
+  abrir();
+  await screen.findByText('Vencido');
+  fireEvent.click(screen.getByRole('button', { name: 'Verificar' }));
+  await screen.findByText(/El enlace de pago venció y no se registró ningún pago/);
 });
 
 it('avisa cuando el plan venció', async () => {
