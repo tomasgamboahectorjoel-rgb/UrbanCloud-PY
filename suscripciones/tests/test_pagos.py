@@ -267,12 +267,12 @@ def test_el_enlace_de_pago_vence_y_no_admite_efectivo(entorno):
     cliente, _, falsa = entorno
     cobrar(cliente)
     cobro = falsa.cobros[0]
-    assert cobro["expiration_time"] == "PT5M"
+    assert cobro["expiration_time"] == "PT10M"
     medios = cobro["config"]["payment_method"]
     assert medios["not_allowed_types"] == ["ticket", "atm"]
     assert medios["not_allowed_ids"] == ["pagoefectivo_atm", "paycash"]
     assert medios["max_installments"] == 1
-    assert actual(cliente)["minutos_enlace"] == 5
+    assert actual(cliente)["minutos_enlace"] == 10
 
 
 def test_el_historial_distingue_el_enlace_vencido_del_pago_en_curso(entorno):
@@ -286,7 +286,7 @@ def test_el_historial_distingue_el_enlace_vencido_del_pago_en_curso(entorno):
                         for p in cliente.get("/suscripcion/pagos").json()["pagos"]}
     assert set(vencidos().values()) == {False}
     with motor.begin() as db:
-        db.execute(update(pagos).values(created_at=datetime.now(timezone.utc) - timedelta(minutes=6)))
+        db.execute(update(pagos).values(created_at=datetime.now(timezone.utc) - timedelta(minutes=11)))
     assert vencidos() == {sin_pagar: True, en_curso: False, sin_aviso: True}
     assert verificar(cliente, sin_pagar).json()["enlace_vencido"] is True
     # Pagado a tiempo pero sin aviso: verificar después del plazo lo acredita igual.

@@ -234,25 +234,39 @@ function porConfirmar(pago) {
   return pago.estado !== 'APROBADO' && Date.now() - new Date(pago.fecha).getTime() < margen;
 }
 
-/** Al entrar, pregunta por los cobros sin confirmar: no depende de volver desde la pasarela. */
+const enRevision = (pago) => pago.estado === 'PENDIENTE' && pago.sin_intento === false;
+
+/** Al entrar, pregunta por los cobros sin confirmar: no depende de volver desde la pasarela.
+ *  Devuelve el pago que sigue en revisión, si hay alguno. */
 function usarPagosSinRegistrar(activo, alEncontrar) {
   const hecho = useRef(false);
+  const [revision, establecerRevision] = useState(null);
   useEffect(() => {
     if (!activo || hecho.current) return;
     hecho.current = true;
     (async () => {
       const { pagos } = await servicioDatos.pagos();
+      const dudosos = (pagos || []).filter(porConfirmar).slice(0, 5).reverse();
+      // Se avisa con lo que ya se sabe y se corrige con lo que responda la pasarela.
+      establecerRevision(dudosos.findLast(enRevision) || null);
       let encontrado;
+      let sigueEnRevision = null;
       // Del más antiguo al más reciente: si se pagaron varios, manda el último.
-      for (const pago of (pagos || []).filter(porConfirmar).slice(0, 5).reverse()) {
+      for (const pago of dudosos) {
         const resultado = await servicioDatos.verificarPago(pago.id).catch(() => null);
         if (resultado?.estado === 'APROBADO') encontrado = resultado;
+        else if (enRevision(resultado || pago)) sigueEnRevision = pago;
       }
+      establecerRevision(sigueEnRevision);
       if (encontrado) alEncontrar(encontrado);
     })().catch(() => {}); // si no se puede preguntar ahora, se reintenta en la próxima visita
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activo]);
+  return revision;
 }
+
+const avisoDeRevision = (pago) => `Tienes un pago de ${soles(pago.monto)} (plan ${pago.nombre}) en revisión. ${
+  ''}Si vuelves a pagar y ese también se aprueba, serán dos cobros.`;
 
 const avisoDeHallazgo = (pago) => `Confirmamos un pago que no se había registrado: el plan ${
   pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.`;
@@ -400,7 +414,7 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
   const pagos = Boolean(actual?.pagos_activos);
   const [hallazgo, establecerHallazgo] = useState('');
   // Antes de dejar pagar otra vez, se pregunta por lo que pudo quedar cobrado sin registrar.
-  usarPagosSinRegistrar(pagos, (pago) => {
+  const revision = usarPagosSinRegistrar(pagos, (pago) => {
     establecerHallazgo(avisoDeHallazgo(pago));
     recargar();
   });
@@ -475,6 +489,7 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
     accion={<Link className="btn btn-secondary" to={RUTA_PLAN}><ArrowLeft size={16} aria-hidden="true" />Volver a Mi plan</Link>} />
     <Aviso mensaje={fallo} tipo="error" />
     <Aviso mensaje={hallazgo} tipo="exito" />
+    <Aviso mensaje={revision && (!elegido || cobra) ? avisoDeRevision(revision) : ''} tipo="advertencia" />
     <Estado cargando={cargando || cargandoPlanes} error={error || errorPlanes}
       alReintentar={() => { recargar(); recargarPlanes(); }}>
       {actual && !elegido && <>

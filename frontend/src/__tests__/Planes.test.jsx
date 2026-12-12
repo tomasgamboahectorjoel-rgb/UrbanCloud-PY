@@ -292,3 +292,31 @@ it('salir de la pasarela sin pagar no se anuncia como un pago en curso', async (
   await screen.findByText(/No se registró ningún pago/);
   expect(screen.queryByText(/todavía no está confirmado/)).toBeNull();
 });
+
+const EN_REVISION = sinConfirmar('r1', { sin_intento: false });
+const AVISO_REVISION = /Tienes un pago de S\/ 199 \(plan Municipal\) en revisión/;
+
+it.each(['', '?plan=municipal&periodo=mensual'])(
+  'con un pago en revisión avisa antes de volver a pagar (%s)', async (consulta) => {
+    servicios.pagos.mockResolvedValue({ pagos: [EN_REVISION] });
+    servicios.verificarPago.mockResolvedValue({ ...EN_REVISION });
+    abrir(`/administrador/plan/elegir${consulta}`);
+    await screen.findByText(AVISO_REVISION);
+  });
+
+it('si el pago en revisión ya se resolvió, no avisa', async () => {
+  servicios.pagos.mockResolvedValue({ pagos: [EN_REVISION] });
+  servicios.verificarPago.mockResolvedValue({ estado: 'RECHAZADO', sin_intento: false });
+  abrir('/administrador/plan/elegir?plan=municipal&periodo=mensual');
+  await screen.findByRole('button', { name: 'Ir a pagar' });
+  await waitFor(() => expect(screen.queryByText(AVISO_REVISION)).toBeNull());
+  expect(servicios.verificarPago).toHaveBeenCalledWith('r1');
+});
+
+it('un intento abandonado no se anuncia como pago en revisión', async () => {
+  servicios.pagos.mockResolvedValue({ pagos: [sinConfirmar('a1')] });
+  servicios.verificarPago.mockResolvedValue({ estado: 'PENDIENTE', sin_intento: true });
+  abrir('/administrador/plan/elegir?plan=municipal&periodo=mensual');
+  await waitFor(() => expect(servicios.verificarPago).toHaveBeenCalledWith('a1'));
+  expect(screen.queryByText(/en revisión/)).toBeNull();
+});
