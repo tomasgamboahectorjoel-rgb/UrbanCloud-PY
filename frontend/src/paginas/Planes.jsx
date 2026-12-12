@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft, Check, Download, Lock } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Download, Lock, X } from 'lucide-react';
 import { Aviso, Encabezado, Estado, TarjetasResumen } from '../componentes/Estado';
 import { usarDatos } from '../hooks/usarDatos';
 import { servicioDatos } from '../servicios/servicioDatos';
@@ -51,6 +51,49 @@ export function caracteristicas(plan) {
 
 const Lista = ({ plan, clase = '' }) => <ul className={`lista-plan ${clase}`}>{caracteristicas(plan).map((linea) =>
   <li key={linea}><Check size={15} aria-hidden="true" />{linea}</li>)}</ul>;
+
+// Lo que ningún plan limita: se marca en todos.
+const EN_TODOS_LOS_PLANES = [
+  'Ciudadanos sin costo y sin límite de reportes',
+  'Cada reporte validado con IA',
+  'Reportes con foto y ubicación en el mapa',
+  'Revisión, asignación y cierre por el equipo',
+  'Seguimiento del caso y notificaciones',
+];
+
+const Marca = ({ incluido }) => (incluido
+  ? <Check className="si" size={17} role="img" aria-label="Incluido" />
+  : <X className="no" size={17} role="img" aria-label="No incluido" />);
+
+/** Botón que despliega la tabla con lo que ofrece y lo que no ofrece cada plan. */
+export function ComparacionPlanes({ planes, periodo = 'mensual', claseBoton = 'btn btn-secondary' }) {
+  const [abierta, establecerAbierta] = useState(false);
+  if (!planes?.length) return null;
+  const funciones = [...new Set([...Object.keys(ETIQUETAS_FUNCION),
+    ...planes.flatMap((plan) => Object.keys(plan.funciones || {}))])]
+    .filter((clave) => planes.some((plan) => clave in (plan.funciones || {})));
+  const filas = [
+    ['Precio', (plan) => `${precio(plan, periodo)}${plan.precio_mensual > 0
+      ? (periodo === 'anual' ? ' al año' : ' al mes') : ''}`],
+    ['Modelo de inteligencia artificial', (plan) => NIVELES_IA[plan.nivel_ia] || `IA ${plan.nivel_ia}`],
+    ['Cuentas internas activas', (plan) => `Hasta ${plan.limites?.cuentas_internas}`],
+    ...EN_TODOS_LOS_PLANES.map((nombre) => [nombre, () => <Marca incluido />]),
+    ...funciones.map((clave) => [ETIQUETAS_FUNCION[clave] || clave,
+      (plan) => <Marca incluido={Boolean(plan.funciones?.[clave])} />]),
+  ];
+  return <div className="comparacion-planes">
+    <button type="button" className={`${claseBoton} boton-comparar`} aria-expanded={abierta}
+      onClick={() => establecerAbierta(!abierta)}>
+      {abierta ? 'Ocultar detalles' : 'Ver más detalles'}<ChevronDown size={16} aria-hidden="true" /></button>
+    {abierta && <div className="tabla-comparacion"><table>
+      <caption>Comparación de planes</caption>
+      <thead><tr><th scope="col">Qué ofrece</th>
+        {planes.map((plan) => <th scope="col" key={plan.codigo}>{plan.nombre}</th>)}</tr></thead>
+      <tbody>{filas.map(([nombre, valor]) => <tr key={nombre}><th scope="row">{nombre}</th>
+        {planes.map((plan) => <td key={plan.codigo}>{valor(plan)}</td>)}</tr>)}</tbody>
+    </table></div>}
+  </div>;
+}
 
 /** Meses que se ahorran al pagar el año completo, según los precios del plan. */
 function mesesGratis(planes) {
@@ -108,8 +151,7 @@ export function SeccionPlanes() {
           state={{ desde: destino }}>Elegir {plan.nombre}</Link>
       </article>;
     })}</div>
-    <p className="lp-plan-nota">Contrata el plan el administrador de la institución, desde su cuenta.
-      Proyecto académico: los precios son de ejemplo y no se realizan cobros reales.</p>
+    <ComparacionPlanes planes={datos.planes} periodo={periodo} claseBoton="lp-btn lp-btn-light" />
   </>;
 }
 
@@ -350,6 +392,7 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
           <TarjetaPlan key={plan.codigo} plan={plan} periodo={pagos ? periodo : 'mensual'} actual={esActual(plan)}
             accion={<button type="button" className="btn btn-primary" disabled={!disponible(plan)}
               onClick={() => irAPaso(plan.codigo)}>{textoBoton(plan)}</button>} />)}</div>
+        <ComparacionPlanes planes={oferta?.planes} periodo={pagos ? periodo : 'mensual'} />
       </>}
       {elegido && <section className="tarjeta padding paso-pago" aria-labelledby="titulo-confirmar-plan">
         <h2 id="titulo-confirmar-plan">Plan {elegido.nombre}</h2>

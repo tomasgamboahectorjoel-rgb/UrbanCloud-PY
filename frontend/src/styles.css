@@ -2083,3 +2083,92 @@ small,.muted {
     grid-template-columns: 1fr;
   }
 }
+
+.tarjeta-plan .precio-plan {
+  margin-bottom: 8px;
+}
+
+.plan-resumen .precio-plan {
+  margin-bottom: 14px;
+}
+
+.comparacion-planes {
+  margin-top: 8px;
+  text-align: center;
+}
+
+.boton-comparar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.boton-comparar[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.tabla-comparacion {
+  margin-top: 18px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
+
+.tabla-comparacion table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tabla-comparacion caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tabla-comparacion th,
+.tabla-comparacion td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+
+.tabla-comparacion thead th {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.tabla-comparacion th:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+
+.tabla-comparacion tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.tabla-comparacion svg {
+  vertical-align: middle;
+}
+
+.tabla-comparacion svg.si {
+  color: var(--teal);
+}
+
+.tabla-comparacion svg.no {
+  color: #b9c2ce;
+}
+
+@media (max-width: 720px) {
+  .tabla-comparacion table {
+    font-size: 11px;
+  }
+
+  .tabla-comparacion th,
+  .tabla-comparacion td {
+    padding: 10px 7px;
+  }
+}

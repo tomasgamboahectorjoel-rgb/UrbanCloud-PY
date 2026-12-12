@@ -111,6 +111,11 @@ describe('planes dentro de la portada', () => {
     expect(screen.getByText('S/ 199')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Anual/ }));
     expect(screen.getByText('S/ 1,990')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver más detalles' }));
+    expect(screen.getByRole('table')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar detalles' }));
+    expect(screen.queryByRole('table')).toBeNull();
     fireEvent.click(enlace);
     expect(screen.getByTestId('ruta').textContent).toBe('/login');
   });

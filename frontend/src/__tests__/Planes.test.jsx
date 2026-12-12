@@ -162,3 +162,13 @@ it('la auditoría con plan Municipal se ve, pero exportarla queda bloqueado', as
   expect(boton.disabled).toBe(true);
   await screen.findByText('Disponible desde el plan Integral');
 });
+
+it('Ver más detalles despliega qué ofrece y qué no cada plan', async () => {
+  abrir('/administrador/plan/elegir');
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver más detalles' }));
+  const fila = screen.getByRole('row', { name: /Exportar auditoría en CSV/ });
+  const marcas = [...fila.querySelectorAll('svg')].map((marca) => marca.getAttribute('aria-label'));
+  expect(marcas).toEqual(['No incluido', 'No incluido', 'Incluido']);
+  expect(screen.getByRole('row', { name: /Cuentas internas activas/ }).textContent)
+    .toContain('Hasta 8Hasta 25Hasta 80');
+});

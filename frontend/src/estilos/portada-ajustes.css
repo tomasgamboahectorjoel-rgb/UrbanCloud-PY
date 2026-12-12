@@ -290,9 +290,11 @@
 .lp-plan-card h3 { margin: 0 0 8px; font-size: 22px; letter-spacing: -.035em; }
 .lp-plan-card .precio-plan strong { font-size: 44px; letter-spacing: -.055em; }
 .lp-plan-card > p:not(.precio-plan) { color: #617381; font-size: 14px; line-height: 1.55; }
-.lp-plan-card .precio-plan { color: var(--ink); }
+.lp-plan-card .precio-plan { color: var(--ink); margin-bottom: 18px; }
 .lp-plan-card .precio-plan small { color: var(--muted); }
 .lp-plan-card .lista-plan { font-size: 14px; margin: 8px 0 26px; gap: 10px; }
 .lp-plan-card .lp-btn { margin-top: auto; padding: 14px 20px; font-size: 14px; }
 .lp-root a.lp-btn-blue { color: #fff; }
 .lp-plan-nota { margin: 24px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.lp-planes .comparacion-planes { margin-top: 30px; }
+.lp-planes .boton-comparar { font-size: 14px; padding: 13px 26px; gap: 10px; }
