@@ -4,9 +4,10 @@ import {
   ArrowLeft, ArrowRight, Check, CircleCheck, Eye, EyeOff, LockKeyhole,
   Mail, ShieldCheck, UserRound,
 } from 'lucide-react';
-import { rutasPorRol, usarSesion } from '../contexto/Sesion';
+import { usarSesion } from '../contexto/Sesion';
 import { Aviso } from '../componentes/Estado';
 import { DialogoAcceso } from '../componentes/DialogoAcceso';
+import { destinoTrasEntrar } from '../utilidades/destino';
 
 const correoValido = /^[A-Za-z0-9_+%-]+(?:\.[A-Za-z0-9_+%-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/i;
 
@@ -124,7 +125,7 @@ export function PaginaAcceso({ registro = false }) {
     establecerCargando(true);
     try {
       const usuario = await iniciar(correo.trim().toLowerCase(), clave);
-      navegar(rutasPorRol[usuario.rol], { replace: true });
+      navegar(destinoTrasEntrar(usuario, ubicacion.state), { replace: true });
     } catch (fallo) {
       establecerError(fallo.message);
     } finally {
@@ -201,7 +202,9 @@ export function PaginaAcceso({ registro = false }) {
         {!registro && (
           <>
             <h2 id="acceso-titulo">Iniciar sesión</h2>
-            <p className="acceso-descripcion">Ingresa para continuar con tus incidencias.</p>
+            <p className="acceso-descripcion">{ubicacion.state?.desde?.startsWith('/administrador/plan')
+              ? 'Ingresa con la cuenta del administrador para contratar el plan.'
+              : 'Ingresa para continuar con tus incidencias.'}</p>
             <Aviso mensaje={ubicacion.state?.mensaje} tipo="exito" />
             <Aviso mensaje={error} tipo="error" />
             <form onSubmit={ingresar} className="formulario acceso-campos" noValidate>

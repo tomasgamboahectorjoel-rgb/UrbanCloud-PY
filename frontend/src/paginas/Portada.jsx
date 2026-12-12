@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
-import { rutasPorRol, usarSesion } from '../contexto/Sesion';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
+import { usarSesion } from '../contexto/Sesion';
 import { LogoMarca } from '../componentes/LogoMarca';
+import { destinoTrasEntrar } from '../utilidades/destino';
+import { SeccionPlanes } from './Planes';
 import '../estilos/portada.css';
 import '../estilos/portada-ajustes.css';
 
@@ -78,6 +80,11 @@ export function Portada({ children }) {
   const cerrarInfo = useRef(null);
   const origenInfo = useRef(null);
 
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView?.();
+  }, [hash]);
+
   const irLogin = () => navegar('/login');
   const irRegistro = () => navegar('/registro');
 
@@ -152,9 +159,8 @@ export function Portada({ children }) {
         <div className="lp-wrap lp-nav">
           <a className="lp-brand" href="#inicio"><LogoMarca alt="Logo UrbanCloud AI" /><span>UrbanCloud <span>AI</span></span></a>
           <nav className={`lp-navlinks${menuAbierto ? ' lp-open' : ''}`} aria-label="Navegación principal">
-            {[['#donde', 'Dónde puedes utilizarlo'], ['#recorrido', 'Cómo se atiende'], ['#ia', 'Cómo ayuda la IA']].map(([destino, texto]) =>
+            {[['#donde', 'Dónde puedes utilizarlo'], ['#recorrido', 'Cómo se atiende'], ['#ia', 'Cómo ayuda la IA'], ['#planes', 'Planes']].map(([destino, texto]) =>
               <a key={destino} href={destino} onClick={() => establecerMenuAbierto(false)}>{texto}</a>)}
-            <Link to="/planes">Planes</Link>
           </nav>
           <div className="lp-navright">
             <button type="button" className="lp-text-btn" onClick={irLogin}>Iniciar sesión</button>
@@ -271,6 +277,17 @@ export function Portada({ children }) {
           </div>
         </section>
 
+        <section className="lp-section lp-planes" id="planes" aria-labelledby="lp-planes-titulo">
+          <div className="lp-wrap">
+            <div className="lp-section-head lp-reveal">
+              <span className="lp-eyebrow">Planes para instituciones</span>
+              <h2 id="lp-planes-titulo">Un plan para cada equipo.</h2>
+              <p>La municipalidad elige su plan. Los ciudadanos usan UrbanCloud AI siempre sin costo y la IA revisa todos los reportes en cualquiera de ellos.</p>
+            </div>
+            <SeccionPlanes />
+          </div>
+        </section>
+
         <section className="lp-closing">
           <div className="lp-wrap lp-reveal">
             <h2>¿Tienes una incidencia que reportar?</h2>
@@ -325,6 +342,6 @@ export function LayoutPortada() {
   const ubicacion = useLocation();
   const esAcceso = rutasDeAcceso.includes(ubicacion.pathname);
   if (esAcceso && cargando) return <div className="estado-panel pantalla-carga" role="status">Cargando UrbanCloud AI…</div>;
-  if (esAcceso && usuario) return <Navigate to={rutasPorRol[usuario.rol]} replace />;
+  if (esAcceso && usuario) return <Navigate to={destinoTrasEntrar(usuario, ubicacion.state)} replace />;
   return <Portada><Outlet /></Portada>;
 }

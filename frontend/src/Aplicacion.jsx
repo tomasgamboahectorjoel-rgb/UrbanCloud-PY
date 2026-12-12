@@ -9,8 +9,9 @@ import { PanelSupervisor, ListaSupervisor, EquipoSupervisor, DetalleSupervisor }
 import { PanelTecnico, DetalleTecnico } from './paginas/Tecnico';
 import { PanelAdministrador, UsuariosAdministrador, ConfiguracionAdministrador, AuditoriaAdministrador } from './paginas/Administrador';
 import { PaginaNotificaciones } from './paginas/Notificaciones';
-import { MiPlan, PaginaPlanes } from './paginas/Planes';
+import { ElegirPlan, MiPlan } from './paginas/Planes';
 import { MiCuenta, OlvideClave, RestablecerClave, VerificarCorreo } from './paginas/Cuenta';
+import { destinoTrasEntrar } from './utilidades/destino';
 
 export function RutaProtegida({ roles, children }) {
   const { usuario, cargando } = usarSesion();
@@ -29,14 +30,15 @@ function Inicio() {
 
 function AccesoPublico({ registro }) {
   const { usuario, cargando } = usarSesion();
+  const ubicacion = useLocation();
   if (cargando) return <div className="estado-panel pantalla-carga">Cargando UrbanCloud AI…</div>;
-  if (usuario) return <Navigate to={rutasPorRol[usuario.rol]} replace />;
+  if (usuario) return <Navigate to={destinoTrasEntrar(usuario, ubicacion.state)} replace />;
   return <PaginaAcceso key={registro ? 'registro' : 'login'} registro={registro} />;
 }
 
 export function Aplicacion() {
   return <Routes>
-    <Route path="/planes" element={<PaginaPlanes />} />
+    <Route path="/planes" element={<Navigate to={{ pathname: '/', hash: '#planes' }} replace />} />
     <Route element={<LayoutPortada />}>
       <Route path="/" element={<Inicio />} />
       <Route path="/login" element={<AccesoPublico />} />
@@ -72,6 +74,7 @@ export function Aplicacion() {
       <Route path="/administrador/usuarios" element={<RutaProtegida roles={['Administrador']}><UsuariosAdministrador /></RutaProtegida>} />
       <Route path="/administrador/configuracion" element={<RutaProtegida roles={['Administrador']}><ConfiguracionAdministrador /></RutaProtegida>} />
       <Route path="/administrador/plan" element={<RutaProtegida roles={['Administrador']}><MiPlan /></RutaProtegida>} />
+      <Route path="/administrador/plan/elegir" element={<RutaProtegida roles={['Administrador']}><ElegirPlan /></RutaProtegida>} />
       <Route path="/administrador/auditoria" element={<RutaProtegida roles={['Administrador']}><AuditoriaAdministrador /></RutaProtegida>} />
     </Route>
     <Route path="*" element={<div className="estado-panel pantalla-carga">Página no encontrada. <a href="/">Volver al inicio</a></div>} />

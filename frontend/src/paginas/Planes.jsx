@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { Check, Download, Lock } from 'lucide-react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { ArrowLeft, Check, Download, Lock } from 'lucide-react';
 import { Aviso, Encabezado, Estado, TarjetasResumen } from '../componentes/Estado';
-import { Marca } from '../componentes/Marca';
 import { usarDatos } from '../hooks/usarDatos';
 import { servicioDatos } from '../servicios/servicioDatos';
 
@@ -15,20 +14,43 @@ const ETIQUETAS_FUNCION = {
   exportar_auditoria: 'Exportar auditoría en CSV',
 };
 const NIVELES_IA = { basico: 'IA básica', intermedio: 'IA intermedia', avanzado: 'IA avanzada' };
-
 const DIAS = { mensual: 30, anual: 365 };
 const NOMBRE_PERIODO = { mensual: 'Mensual', anual: 'Anual' };
 const ESTADOS_PAGO = {
   APROBADO: ['Aprobado', 'verde'], RECHAZADO: ['Rechazado', 'rojo'], PENDIENTE: ['Pendiente', 'ambar'],
 };
+const RUTA_PLAN = '/administrador/plan';
+const RUTA_ELEGIR = '/administrador/plan/elegir';
+const DIA = 86400000;
 
 export const soles = (monto) => `S/ ${Number(monto).toLocaleString('es-PE', { maximumFractionDigits: 0 })}`;
 
 export const precio = (plan, periodo = 'mensual') => (plan.precio_mensual > 0
   ? soles(periodo === 'anual' ? plan.precio_anual : plan.precio_mensual) : 'Gratis');
 
-export const fecha = (valor) => new Date(valor).toLocaleDateString('es-PE',
-  { timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric' });
+export const fecha = (valor, mes = '2-digit') => new Date(valor).toLocaleDateString('es-PE',
+  { timeZone: 'America/Lima', day: mes === 'long' ? 'numeric' : '2-digit', month: mes, year: 'numeric' });
+
+/** Días completos o empezados que faltan para una fecha. */
+export const diasRestantes = (vence) => Math.max(0, Math.ceil((new Date(vence).getTime() - Date.now()) / DIA));
+
+/** Primer plan, en orden, que incluye la función; sirve para decir «disponible desde…». */
+export function planMinimo(planes, funcion) {
+  return planes?.find((plan) => plan.funciones?.[funcion])?.nombre;
+}
+
+export function caracteristicas(plan) {
+  const lineas = [NIVELES_IA[plan.nivel_ia] || `IA ${plan.nivel_ia}`,
+    `Hasta ${plan.limites?.cuentas_internas} cuentas internas activas`,
+    'Ciudadanos sin costo y sin límite de reportes'];
+  Object.entries(plan.funciones || {}).forEach(([clave, activa]) => {
+    if (activa) lineas.push(ETIQUETAS_FUNCION[clave] || clave);
+  });
+  return lineas;
+}
+
+const Lista = ({ plan, clase = '' }) => <ul className={`lista-plan ${clase}`}>{caracteristicas(plan).map((linea) =>
+  <li key={linea}><Check size={15} aria-hidden="true" />{linea}</li>)}</ul>;
 
 /** Meses que se ahorran al pagar el año completo, según los precios del plan. */
 function mesesGratis(planes) {
@@ -47,53 +69,48 @@ export function SelectorPeriodo({ planes, periodo, alCambiar }) {
   </div>;
 }
 
-/** Primer plan, en orden, que incluye la función; sirve para decir «disponible desde…». */
-export function planMinimo(planes, funcion) {
-  return planes?.find((plan) => plan.funciones?.[funcion])?.nombre;
-}
-
-function caracteristicas(plan) {
-  const lineas = [NIVELES_IA[plan.nivel_ia] || `IA ${plan.nivel_ia}`,
-    `Hasta ${plan.limites?.cuentas_internas} cuentas internas activas`,
-    'Ciudadanos sin costo y sin límite de reportes'];
-  Object.entries(plan.funciones || {}).forEach(([clave, activa]) => {
-    if (activa) lineas.push(ETIQUETAS_FUNCION[clave] || clave);
-  });
-  return lineas;
+function Precio({ plan, periodo }) {
+  const anual = periodo === 'anual' && plan.precio_anual > 0;
+  return <p className="precio-plan"><strong>{precio(plan, anual ? 'anual' : 'mensual')}</strong>
+    {plan.precio_mensual > 0 && <small>{anual ? ' al año' : ' al mes'}</small>}
+    {anual && <small className="precio-equivalente">Equivale a {soles(plan.precio_anual / 12)} al mes</small>}</p>;
 }
 
 export function TarjetaPlan({ plan, actual = false, accion = null, periodo = 'mensual' }) {
-  const anual = periodo === 'anual' && plan.precio_anual > 0;
   return <article className={`tarjeta padding tarjeta-plan${actual ? ' plan-actual' : ''}`}>
     <header><h2>{plan.nombre}</h2>{actual && <span className="insignia insignia-verde">Plan actual</span>}</header>
-    <p className="precio-plan"><strong>{precio(plan, anual ? 'anual' : 'mensual')}</strong>
-      {plan.precio_mensual > 0 && <small>{anual ? ' al año' : ' al mes'}</small>}
-      {anual && <small className="precio-equivalente">Equivale a {soles(plan.precio_anual / 12)} al mes</small>}</p>
+    <Precio plan={plan} periodo={periodo} />
     <p className="descripcion">{plan.descripcion}</p>
-    <ul className="lista-plan">{caracteristicas(plan).map((linea) =>
-      <li key={linea}><Check size={15} aria-hidden="true" />{linea}</li>)}</ul>
+    <Lista plan={plan} />
     {accion}
   </article>;
 }
 
-export function PaginaPlanes() {
-  const { datos, cargando, error, recargar } = usarDatos(servicioDatos.planes, []);
+/** Precios dentro de la portada: al elegir uno se entra como administrador y se llega al pago. */
+export function SeccionPlanes() {
+  const { datos, cargando, error } = usarDatos(servicioDatos.planes, []);
   const [periodo, establecerPeriodo] = useState('mensual');
-  return <div className="pagina-publica">
-    <header className="cabecera-publica"><Link to="/" className="marca"><Marca /></Link>
-      <Link to="/login" className="btn btn-secondary">Iniciar sesión</Link></header>
-    <main className="contenido-publico">
-      <Encabezado seccion="PLANES" titulo="Planes para instituciones"
-        descripcion="La municipalidad elige un plan. Los ciudadanos usan UrbanCloud AI siempre sin costo y la IA valida todos los reportes en cualquier plan." />
-      <Estado cargando={cargando} error={error} alReintentar={recargar}>
-        <SelectorPeriodo planes={datos?.planes} periodo={periodo} alCambiar={establecerPeriodo} />
-        <div className="rejilla-planes">{datos?.planes?.map((plan) =>
-          <TarjetaPlan key={plan.codigo} plan={plan} periodo={periodo} />)}</div>
-        <p className="nota-plan">Precios de ejemplo para un proyecto académico: no se realizan cobros reales.
-          El plan lo paga el administrador de la institución desde «Mi plan».</p>
-      </Estado>
-    </main>
-  </div>;
+  if (cargando) return <p className="lp-plan-nota" role="status">Cargando planes…</p>;
+  if (error || !datos?.planes?.length) {
+    return <p className="lp-plan-nota">Los planes no están disponibles en este momento.</p>;
+  }
+  return <>
+    <SelectorPeriodo planes={datos.planes} periodo={periodo} alCambiar={establecerPeriodo} />
+    <div className="lp-plan-grid">{datos.planes.map((plan) => {
+      const pagado = plan.precio_mensual > 0;
+      const destino = `${RUTA_ELEGIR}?plan=${plan.codigo}&periodo=${periodo}`;
+      return <article className="lp-plan-card" key={plan.codigo}>
+        <h3>{plan.nombre}</h3>
+        <Precio plan={plan} periodo={periodo} />
+        <p>{plan.descripcion}</p>
+        <Lista plan={plan} />
+        <Link className={`lp-btn ${pagado ? 'lp-btn-blue' : 'lp-btn-light'}`} to="/login"
+          state={{ desde: destino }}>Elegir {plan.nombre}</Link>
+      </article>;
+    })}</div>
+    <p className="lp-plan-nota">Contrata el plan el administrador de la institución, desde su cuenta.
+      Proyecto académico: los precios son de ejemplo y no se realizan cobros reales.</p>
+  </>;
 }
 
 /** Aviso que reemplaza una pantalla cuando el plan vigente no incluye la función. */
@@ -104,7 +121,7 @@ export function FuncionBloqueada({ funcion, titulo }) {
     <Lock size={22} aria-hidden="true" />
     <h2>{titulo}</h2>
     <p>Tu plan actual no incluye esta función{desde ? <>; está disponible desde el plan <strong>{desde}</strong></> : ''}.</p>
-    <Link to="/administrador/plan" className="btn btn-primary">Ver planes</Link>
+    <Link to={RUTA_ELEGIR} className="btn btn-primary">Mejorar plan</Link>
   </section>;
 }
 
@@ -152,15 +169,6 @@ export function BotonExportar({ funcion, descargar, archivo, etiqueta, funciones
     {mensaje && <small role="alert">{mensaje}</small>}</span>;
 }
 
-const irEnElNavegador = (url) => window.location.assign(url);
-
-/** Fecha hasta la que quedaría activo el plan si el pago se aprobara ahora. */
-function vencimientoEstimado(actual, plan, periodo) {
-  const vence = actual.vence_en ? new Date(actual.vence_en).getTime() : 0;
-  const renueva = actual.plan.codigo === plan.codigo && vence > Date.now();
-  return new Date((renueva ? vence : Date.now()) + DIAS[periodo] * 86400000);
-}
-
 function avisoDeResultado(pago) {
   if (pago.estado === 'APROBADO') {
     return { tipo: 'exito', texto: `Pago aprobado: el plan ${pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.` };
@@ -192,27 +200,40 @@ function HistorialPagos({ alVerificar, ocupado }) {
   </section>;
 }
 
-export function MiPlan({ irA = irEnElNavegador }) {
+/** Cuánto le queda al plan y qué día vence. */
+function Vigencia({ actual }) {
+  const pagado = actual.plan.precio_mensual > 0;
+  if (!pagado || !actual.vence_en) {
+    return <div className="plan-vigencia">
+      <span>Vigencia</span><strong className="texto">Sin vencimiento</strong>
+      <small>{pagado ? 'Plan asignado al instalar la plataforma.' : 'El plan gratuito no vence.'}</small></div>;
+  }
+  const dias = diasRestantes(actual.vence_en);
+  return <div className={`plan-vigencia${dias <= 7 ? ' pronto' : ''}`}>
+    <span>Te {dias === 1 ? 'queda' : 'quedan'}</span>
+    <strong>{dias} {dias === 1 ? 'día' : 'días'}</strong>
+    <small>Vence el {fecha(actual.vence_en, 'long')}</small></div>;
+}
+
+/** «Mi plan»: solo el plan contratado, su vigencia y los pagos. Elegir otro va en su propia pantalla. */
+export function MiPlan() {
   const { datos: actual, cargando, error, recargar } = usarDatos(servicioDatos.suscripcion, []);
   const { datos: oferta } = usarDatos(servicioDatos.planes, []);
   const [parametros, establecerParametros] = useSearchParams();
-  const [elegido, establecerElegido] = useState(null);
-  const [periodo, establecerPeriodo] = useState('mensual');
-  const [mensaje, establecerMensaje] = useState({ texto: '', tipo: 'info' });
-  const [guardando, establecerGuardando] = useState(false);
+  const ubicacion = useLocation();
+  const [mensaje, establecerMensaje] = useState({ texto: ubicacion.state?.mensaje || '', tipo: 'exito' });
+  const [verificando, establecerVerificando] = useState(false);
   const retornoAtendido = useRef(false);
   const pagos = Boolean(actual?.pagos_activos);
-  const gratuito = elegido && !(elegido.precio_mensual > 0);
-  const cobra = pagos && elegido && !gratuito;
 
   async function verificar(id, pagoExterno) {
-    establecerGuardando(true);
+    establecerVerificando(true);
     establecerMensaje({ texto: 'Confirmando tu pago…', tipo: 'info' });
     try {
       establecerMensaje(avisoDeResultado(await servicioDatos.verificarPago(id, pagoExterno)));
       recargar();
     } catch (fallo) { establecerMensaje({ texto: fallo.message, tipo: 'error' }); }
-    finally { establecerGuardando(false); }
+    finally { establecerVerificando(false); }
   }
 
   // Regreso desde la pasarela: la dirección trae el pago; el resultado lo decide el servidor.
@@ -226,8 +247,77 @@ export function MiPlan({ irA = irEnElNavegador }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parametros]);
 
+  const hayMejor = oferta?.planes?.some((plan) => plan.orden > actual?.plan.orden);
+  const renovable = pagos && actual.plan.precio_mensual > 0 && actual.vence_en;
+
+  return <><Encabezado seccion="ADMINISTRADOR" titulo="Mi plan"
+    descripcion="El plan contratado por tu institución, su vigencia y sus pagos." />
+    <Aviso mensaje={mensaje.texto} tipo={mensaje.tipo} />
+    <Estado cargando={cargando} error={error} alReintentar={recargar}>
+      {actual && <>
+        {pagos && actual.plan_vencido && <Aviso tipo="advertencia"
+          mensaje={`Tu plan ${actual.plan_vencido} venció el ${fecha(actual.vence_en)}: la institución está en ${actual.plan.nombre}.`} />}
+        <section className="tarjeta padding plan-resumen" aria-labelledby="titulo-mi-plan">
+          <div>
+            <h2 id="titulo-mi-plan">Plan {actual.plan.nombre}
+              <span className="insignia insignia-verde">Activo</span></h2>
+            <Precio plan={actual.plan} periodo={actual.periodo || 'mensual'} />
+            <p className="descripcion">{actual.plan.descripcion}</p>
+          </div>
+          <Vigencia actual={actual.plan_vencido ? { ...actual, vence_en: null } : actual} />
+          <div className="plan-acciones">
+            <Link className="btn btn-primary" to={RUTA_ELEGIR}>{hayMejor === false ? 'Cambiar de plan' : 'Mejorar plan'}</Link>
+            {renovable && !actual.plan_vencido && <Link className="btn btn-secondary"
+              to={`${RUTA_ELEGIR}?plan=${actual.plan.codigo}&periodo=${actual.periodo || 'mensual'}`}>Renovar</Link>}
+          </div>
+        </section>
+        <TarjetasResumen elementos={[
+          ['Reportes este mes', actual.uso.reportes, 'Solo informativo, sin tope'],
+          ['Cuentas internas', `hasta ${actual.plan.limites.cuentas_internas}`, 'Activas a la vez'],
+        ]} />
+        <section className="tarjeta padding" aria-labelledby="titulo-incluye">
+          <h2 id="titulo-incluye">Lo que incluye tu plan</h2>
+          <Lista plan={actual.plan} clase="en-columnas" />
+        </section>
+        {pagos && <HistorialPagos alVerificar={verificar} ocupado={verificando} />}
+      </>}
+    </Estado></>;
+}
+
+/** Fecha hasta la que quedaría activo el plan si el pago se aprobara ahora. */
+function vencimientoEstimado(actual, plan, periodo) {
+  const vence = actual.vence_en ? new Date(actual.vence_en).getTime() : 0;
+  const renueva = actual.plan.codigo === plan.codigo && vence > Date.now();
+  return new Date((renueva ? vence : Date.now()) + DIAS[periodo] * DIA);
+}
+
+const irEnElNavegador = (url) => window.location.assign(url);
+
+/** Elegir plan y confirmar. La elección va en la dirección: se puede volver atrás y enlazar. */
+export function ElegirPlan({ irA = irEnElNavegador }) {
+  const { datos: actual, cargando, error, recargar } = usarDatos(servicioDatos.suscripcion, []);
+  const { datos: oferta } = usarDatos(servicioDatos.planes, []);
+  const [parametros, establecerParametros] = useSearchParams();
+  const navegar = useNavigate();
+  const [fallo, establecerFallo] = useState('');
+  const [guardando, establecerGuardando] = useState(false);
+  const periodo = parametros.get('periodo') === 'anual' ? 'anual' : 'mensual';
+  const pagos = Boolean(actual?.pagos_activos);
+
+  const esActual = (plan) => plan.codigo === actual?.plan.codigo;
+  /** El plan actual solo se puede volver a pagar si tiene fecha de vencimiento. */
+  const disponible = (plan) => !esActual(plan) || Boolean(pagos && plan.precio_mensual > 0 && actual.vence_en);
+  const elegido = actual && oferta?.planes?.find((plan) => plan.codigo === parametros.get('plan') && disponible(plan));
+  const cobra = pagos && elegido?.precio_mensual > 0;
+
+  const irAPaso = (plan, forma = periodo) => {
+    establecerFallo('');
+    establecerParametros({ ...(plan && { plan }), periodo: forma }, { replace: plan === parametros.get('plan') });
+  };
+
   async function confirmar() {
     establecerGuardando(true);
+    establecerFallo('');
     try {
       if (cobra) {
         const cobro = await servicioDatos.crearPago(elegido.codigo, periodo);
@@ -235,70 +325,52 @@ export function MiPlan({ irA = irEnElNavegador }) {
         return; // la página se abandona: el botón sigue deshabilitado
       }
       const respuesta = await servicioDatos.cambiarPlan(elegido.codigo);
-      establecerMensaje({ texto: respuesta.mensaje, tipo: 'exito' });
-      establecerElegido(null);
-      recargar();
-    } catch (fallo) { establecerMensaje({ texto: fallo.message, tipo: 'error' }); }
-    establecerGuardando(false);
-  }
-
-  function elegir(plan) {
-    establecerMensaje({ texto: '', tipo: 'info' });
-    establecerElegido(plan);
-  }
-
-  function botonDe(plan) {
-    const esActual = plan.codigo === actual?.plan.codigo;
-    let texto = esActual ? 'Tu plan' : `Elegir ${plan.nombre}`;
-    let activo = !esActual;
-    if (pagos && plan.precio_mensual > 0) {
-      texto = esActual ? 'Tu plan' : `Pagar ${plan.nombre}`;
-      if (esActual && actual.vence_en) { texto = 'Renovar'; activo = true; }
+      navegar(RUTA_PLAN, { state: { mensaje: respuesta.mensaje } });
+    } catch (problema) {
+      establecerFallo(problema.message);
+      establecerGuardando(false);
     }
-    return <button type="button" className="btn btn-primary" disabled={!activo || guardando}
-      onClick={() => elegir(plan)}>{texto}</button>;
   }
 
-  const notaPlanActual = () => {
-    if (!pagos || !actual.vence_en || actual.plan_vencido) return precio(actual.plan);
-    return `Vence el ${fecha(actual.vence_en)}`;
+  const textoBoton = (plan) => {
+    if (esActual(plan)) return disponible(plan) ? 'Renovar' : 'Tu plan';
+    return `Elegir ${plan.nombre}`;
   };
 
-  return <><Encabezado seccion="ADMINISTRADOR" titulo="Mi plan"
-    descripcion={pagos ? 'Plan de la institución, uso del mes y pagos.'
-      : 'Plan de la institución, uso del mes y cambio de plan. El pago está simulado.'} />
-    <Aviso mensaje={mensaje.texto} tipo={mensaje.tipo} />
+  return <><Encabezado seccion="MI PLAN" titulo={elegido ? 'Confirmar plan' : 'Elegir plan'}
+    descripcion={elegido ? 'Revisa el detalle antes de continuar.'
+      : `Tu plan actual es ${actual?.plan.nombre || '…'}. Elige el que necesita tu institución.`}
+    accion={<Link className="btn btn-secondary" to={RUTA_PLAN}><ArrowLeft size={16} aria-hidden="true" />Volver a Mi plan</Link>} />
+    <Aviso mensaje={fallo} tipo="error" />
     <Estado cargando={cargando} error={error} alReintentar={recargar}>
-      {pagos && actual.plan_vencido && <Aviso tipo="advertencia"
-        mensaje={`Tu plan ${actual.plan_vencido} venció el ${fecha(actual.vence_en)}: la institución está en ${actual.plan.nombre}.`} />}
-      {actual && <TarjetasResumen elementos={[
-        ['Plan actual', actual.plan.nombre, notaPlanActual()],
-        ['Reportes este mes', actual.uso.reportes, 'Solo informativo, sin tope'],
-        ['Cuentas internas', `hasta ${actual.plan.limites.cuentas_internas}`, 'Activas a la vez'],
-      ]} />}
-      {pagos && <SelectorPeriodo planes={oferta?.planes} periodo={periodo} alCambiar={establecerPeriodo} />}
-      <div className="rejilla-planes">{oferta?.planes?.map((plan) =>
-        <TarjetaPlan key={plan.codigo} plan={plan} periodo={pagos ? periodo : 'mensual'}
-          actual={plan.codigo === actual?.plan.codigo} accion={botonDe(plan)} />)}</div>
-      {elegido && <section className="tarjeta padding confirmar-plan" aria-labelledby="titulo-confirmar-plan">
-        <h2 id="titulo-confirmar-plan">{cobra ? `Pagar el plan ${elegido.nombre}` : `Cambiar al plan ${elegido.nombre}`}</h2>
+      {actual && !elegido && <>
+        {pagos && <SelectorPeriodo planes={oferta?.planes} periodo={periodo}
+          alCambiar={(forma) => establecerParametros({ periodo: forma }, { replace: true })} />}
+        <div className="rejilla-planes">{oferta?.planes?.map((plan) =>
+          <TarjetaPlan key={plan.codigo} plan={plan} periodo={pagos ? periodo : 'mensual'} actual={esActual(plan)}
+            accion={<button type="button" className="btn btn-primary" disabled={!disponible(plan)}
+              onClick={() => irAPaso(plan.codigo)}>{textoBoton(plan)}</button>} />)}</div>
+      </>}
+      {elegido && <section className="tarjeta padding paso-pago" aria-labelledby="titulo-confirmar-plan">
+        <h2 id="titulo-confirmar-plan">Plan {elegido.nombre}</h2>
+        {cobra && <SelectorPeriodo planes={[elegido]} periodo={periodo}
+          alCambiar={(forma) => irAPaso(elegido.codigo, forma)} />}
+        <Precio plan={elegido} periodo={cobra ? periodo : 'mensual'} />
         {cobra ? <>
-          <p className="resumen-pago">{NOMBRE_PERIODO[periodo]} · <strong>{precio(elegido, periodo)}</strong> · activo
-            hasta el {fecha(vencimientoEstimado(actual, elegido, periodo))}</p>
-          {actual.plan.codigo !== elegido.codigo && actual.plan.precio_mensual > 0 &&
+          <p>Activo hasta el <strong>{fecha(vencimientoEstimado(actual, elegido, periodo), 'long')}</strong>.</p>
+          {!esActual(elegido) && actual.plan.precio_mensual > 0 &&
             <p className="descripcion">Reemplaza al plan {actual.plan.nombre} desde que se confirma el pago;
               los días que le queden no se trasladan.</p>}
-          <p className="nota-plan">Modo de prueba: no se realiza ningún cobro real.</p>
-        </> : <>
-          <p className="descripcion">El plan define el modelo de IA, las cuentas internas y las herramientas de gestión disponibles.</p>
-          <p className="nota-plan">{pagos ? 'El plan gratuito se aplica de inmediato.' : 'Pago simulado: no se realiza ningún cobro.'}</p>
-        </>}
+        </> : <p className="descripcion">{pagos ? 'El plan gratuito se aplica de inmediato.'
+          : 'Pago simulado: no se realiza ningún cobro.'}</p>}
+        <Lista plan={elegido} />
+        {cobra && <p className="nota-plan">Modo de prueba: no se realiza ningún cobro real.</p>}
         <div className="acciones-encabezado">
           <button type="button" className="btn btn-primary" disabled={guardando} onClick={confirmar}>
             {cobra ? (guardando ? 'Abriendo el pago…' : 'Ir a pagar')
               : (guardando ? 'Guardando…' : 'Confirmar cambio de plan')}</button>
-          <button type="button" className="btn btn-secondary" onClick={() => establecerElegido(null)}>Cancelar</button></div>
+          <button type="button" className="btn btn-secondary" disabled={guardando}
+            onClick={() => irAPaso(null)}>Ver los demás planes</button></div>
       </section>}
-      {pagos && <HistorialPagos alVerificar={verificar} ocupado={guardando} />}
     </Estado></>;
 }

@@ -6,9 +6,13 @@ import { PaginaAcceso } from '../paginas/Acceso';
 
 const sesion = vi.hoisted(() => ({ usuario: null, cargando: false, iniciar: vi.fn(), registrar: vi.fn() }));
 
+const planes = vi.hoisted(() => vi.fn());
+
+vi.mock('../servicios/servicioDatos', () => ({ servicioDatos: { planes } }));
+
 vi.mock('../contexto/Sesion', () => ({
   usarSesion: () => sesion,
-  rutasPorRol: { Ciudadano: '/ciudadano', Operador: '/operador' },
+  rutasPorRol: { Ciudadano: '/ciudadano', Operador: '/operador', Administrador: '/administrador' },
 }));
 
 function Ubicacion() {
@@ -32,6 +36,10 @@ function montar(ruta) {
 beforeEach(() => {
   sesion.usuario = null;
   sesion.cargando = false;
+  planes.mockResolvedValue({ planes: [
+    { codigo: 'municipal', nombre: 'Municipal', descripcion: 'Para la municipalidad.', precio_mensual: 199,
+      precio_anual: 1990, nivel_ia: 'intermedio', limites: { cuentas_internas: 25 }, funciones: {} },
+  ] });
 });
 
 describe('portada y diálogos de acceso', () => {
@@ -92,5 +100,18 @@ describe('portada y diálogos de acceso', () => {
     montar('/login');
     expect(screen.getByRole('status').textContent).toContain('Cargando');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('planes dentro de la portada', () => {
+  it('muestra los precios como una sección más y lleva al acceso del administrador', async () => {
+    montar('/');
+    const enlace = await screen.findByRole('link', { name: 'Elegir Municipal' });
+    expect(screen.getByRole('link', { name: 'Planes' }).getAttribute('href')).toBe('#planes');
+    expect(screen.getByText('S/ 199')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Anual/ }));
+    expect(screen.getByText('S/ 1,990')).toBeTruthy();
+    fireEvent.click(enlace);
+    expect(screen.getByTestId('ruta').textContent).toBe('/login');
   });
 });

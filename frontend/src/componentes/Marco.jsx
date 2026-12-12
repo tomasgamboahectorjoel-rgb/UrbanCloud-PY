@@ -71,7 +71,7 @@ export function Marco() {
       <NavLink to={menus[usuario.rol][0][0]} className="marca"><Marca /></NavLink>
       <div className="titulo-menu">{usuario.rol === 'Ciudadano' ? 'MI ESPACIO' : 'ESPACIO DE TRABAJO'}</div>
       <nav aria-label="Navegación principal">{menus[usuario.rol].map(([ruta, etiqueta, Icono]) =>
-        <NavLink key={ruta} to={ruta} end className={({ isActive }) => `enlace-menu ${isActive ? 'activo' : ''}`}>
+        <NavLink key={ruta} to={ruta} end={ruta !== '/administrador/plan'} className={({ isActive }) => `enlace-menu ${isActive ? 'activo' : ''}`}>
           <Icono className="icono-menu" size={18} strokeWidth={2} aria-hidden="true" />
           <span>{etiqueta}</span>{ruta === '/notificaciones' && contador > 0 &&
             <span className="contador">{contador}</span>}

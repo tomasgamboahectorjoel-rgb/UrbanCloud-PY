@@ -276,3 +276,23 @@
   .lp-overlay { align-items: flex-start; }
 }
 .lp-dialog-acceso:focus{outline:0}
+
+/* Planes dentro de la portada */
+.lp-planes { background: #fff; scroll-margin-top: 66px; }
+.lp-planes .selector-periodo { border-radius: 999px; }
+.lp-planes .selector-periodo button { border-radius: 999px; font-size: 13px; padding: 10px 20px; }
+.lp-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 16px; }
+.lp-plan-card {
+  display: flex; flex-direction: column; padding: 30px; border: 1px solid #e2e9e8; border-radius: 24px;
+  background: var(--paper); transition: transform .3s var(--ease), box-shadow .3s;
+}
+.lp-plan-card:hover { transform: translateY(-7px); box-shadow: 0 22px 45px #12253e13; }
+.lp-plan-card h3 { margin: 0 0 8px; font-size: 22px; letter-spacing: -.035em; }
+.lp-plan-card .precio-plan strong { font-size: 44px; letter-spacing: -.055em; }
+.lp-plan-card > p:not(.precio-plan) { color: #617381; font-size: 14px; line-height: 1.55; }
+.lp-plan-card .precio-plan { color: var(--ink); }
+.lp-plan-card .precio-plan small { color: var(--muted); }
+.lp-plan-card .lista-plan { font-size: 14px; margin: 8px 0 26px; gap: 10px; }
+.lp-plan-card .lp-btn { margin-top: auto; padding: 14px 20px; font-size: 14px; }
+.lp-root a.lp-btn-blue { color: #fff; }
+.lp-plan-nota { margin: 24px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }

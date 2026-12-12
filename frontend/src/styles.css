@@ -2018,24 +2018,68 @@ small,.muted {
   font-size: 16px;
 }
 
-.pagina-publica {
-  min-height: 100vh;
+.plan-resumen {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 18px 28px;
+  align-items: center;
+  margin-bottom: 18px;
 }
 
-.cabecera-publica {
+.plan-resumen h2 {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 16px 28px;
-  background: var(--navy);
+  gap: 10px;
+  margin: 0 0 6px;
 }
 
-.cabecera-publica .marca {
-  padding: 0;
+.plan-vigencia {
+  display: grid;
+  gap: 2px;
+  min-width: 220px;
+  padding: 16px 24px;
+  border-radius: 14px;
+  background: #eef7f6;
+  text-align: center;
 }
 
-.contenido-publico {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 28px 20px 48px;
+.plan-vigencia span,
+.plan-vigencia small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.plan-vigencia strong {
+  font-size: 34px;
+  letter-spacing: -.04em;
+}
+
+.plan-vigencia strong.texto {
+  font-size: 20px;
+}
+
+.plan-vigencia.pronto {
+  background: #fff7e9;
+}
+
+.plan-acciones {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lista-plan.en-columnas {
+  grid-template-columns: repeat(auto-fit,minmax(240px,1fr));
+  margin-bottom: 0;
+}
+
+.paso-pago {
+  max-width: 560px;
+}
+
+@media (max-width: 720px) {
+  .plan-resumen {
+    grid-template-columns: 1fr;
+  }
 }
