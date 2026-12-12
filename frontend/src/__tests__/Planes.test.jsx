@@ -122,7 +122,7 @@ it('al volver de la pasarela verifica el pago y muestra el resultado', async () 
   abrir(`/administrador/plan?pago=${COBRO}&payment_id=1000`);
   await screen.findByText('Pago aprobado: el plan Municipal está activo hasta el 11/01/2027.');
   expect(servicios.verificarPago).toHaveBeenCalledTimes(1);
-  expect(servicios.verificarPago).toHaveBeenCalledWith(COBRO, '1000');
+  expect(servicios.verificarPago).toHaveBeenCalledWith(COBRO);
 });
 
 it.each(['..%2F..%2Flogout%3F', 'abc', `${COBRO}%2F..`])(
@@ -195,7 +195,7 @@ it('un pago pendiente se puede verificar desde el historial', async () => {
   abrir();
   fireEvent.click(await screen.findByRole('button', { name: 'Verificar' }));
   await screen.findByText(/todavía no está confirmado/);
-  expect(servicios.verificarPago).toHaveBeenCalledWith('p9', undefined);
+  expect(servicios.verificarPago).toHaveBeenCalledWith('p9');
 });
 
 it('antes de pagar dice cuánto dura el enlace', async () => {

@@ -273,11 +273,11 @@ export function MiPlan() {
   const retornoAtendido = useRef(false);
   const pagos = Boolean(actual?.pagos_activos);
 
-  async function verificar(id, pagoExterno, alVolver = false) {
+  async function verificar(id, alVolver = false) {
     establecerVerificando(true);
     establecerMensaje({ texto: 'Confirmando tu pago…', tipo: 'info' });
     try {
-      establecerMensaje(avisoDeResultado(await servicioDatos.verificarPago(id, pagoExterno)));
+      establecerMensaje(avisoDeResultado(await servicioDatos.verificarPago(id)));
       recargar();
       return true;
     } catch (fallo) {
@@ -297,9 +297,8 @@ export function MiPlan() {
     // La dirección la puede escribir cualquiera y el identificador pasa a formar parte de una
     // petición con la sesión del administrador: solo se usa si tiene la forma esperada.
     if (!ID_DE_COBRO.test(id)) { limpiar(); return; }
-    const externo = parametros.get('payment_id');
     // Se limpia la dirección solo si hubo respuesta: si falla, recargar vuelve a intentarlo.
-    verificar(id, /^[0-9]+$/.test(externo || '') ? externo : undefined, true)
+    verificar(id, true)
       .then((confirmado) => { if (confirmado) limpiar(); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parametros]);
