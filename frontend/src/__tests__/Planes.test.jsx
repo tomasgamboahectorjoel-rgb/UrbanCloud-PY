@@ -254,3 +254,41 @@ it('Ver más detalles despliega qué ofrece y qué no cada plan', async () => {
   expect(screen.getByRole('row', { name: /Cuentas internas activas/ }).textContent)
     .toContain('Hasta 8Hasta 25Hasta 80');
 });
+
+const sinConfirmar = (id, extra = {}) => ({ id, plan: 'municipal', nombre: 'Municipal', periodo: 'mensual',
+  monto: 199, estado: 'PENDIENTE', sin_intento: true, fecha: new Date().toISOString(), ...extra });
+const APROBADO = { estado: 'APROBADO', nombre: 'Municipal', vence_en: '2027-01-11T12:00:00+00:00' };
+const HALLAZGO = /Confirmamos un pago que no se había registrado: el plan Municipal/;
+
+it('al entrar confirma un cobro pagado que nunca volvió de la pasarela', async () => {
+  servicios.pagos.mockResolvedValue({ pagos: [sinConfirmar('p2'), sinConfirmar('p1')] });
+  servicios.verificarPago.mockImplementation(async (id) => (id === 'p1' ? APROBADO : { estado: 'PENDIENTE' }));
+  abrir();
+  await screen.findByText(HALLAZGO);
+  expect(servicios.verificarPago.mock.calls).toEqual([['p1'], ['p2']]); // del más antiguo al más reciente
+  expect(servicios.suscripcion.mock.calls.length).toBeGreaterThan(1);
+});
+
+it('no pregunta por lo aprobado ni por intentos viejos', async () => {
+  const hace = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
+  servicios.pagos.mockResolvedValue({ pagos: [sinConfirmar('a', { estado: 'APROBADO', sin_intento: false }),
+    sinConfirmar('viejo', { fecha: hace(2) }), sinConfirmar('revision', { sin_intento: false, fecha: hace(2) })] });
+  servicios.verificarPago.mockResolvedValue({ estado: 'PENDIENTE' });
+  abrir();
+  await waitFor(() => expect(servicios.verificarPago).toHaveBeenCalledWith('revision'));
+  expect(servicios.verificarPago).toHaveBeenCalledTimes(1);
+});
+
+it('antes de dejar pagar otra vez también pregunta por lo pendiente', async () => {
+  servicios.pagos.mockResolvedValue({ pagos: [sinConfirmar('p1')] });
+  servicios.verificarPago.mockResolvedValue(APROBADO);
+  abrir('/administrador/plan/elegir?plan=municipal&periodo=mensual');
+  await screen.findByText(HALLAZGO);
+});
+
+it('salir de la pasarela sin pagar no se anuncia como un pago en curso', async () => {
+  servicios.verificarPago.mockResolvedValue({ estado: 'PENDIENTE', sin_intento: true });
+  abrir(`/administrador/plan?pago=${COBRO}`);
+  await screen.findByText(/No se registró ningún pago/);
+  expect(screen.queryByText(/todavía no está confirmado/)).toBeNull();
+});

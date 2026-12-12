@@ -216,6 +216,9 @@ function avisoDeResultado(pago) {
   if (pago.enlace_vencido) {
     return { tipo: 'advertencia', texto: 'El enlace de pago venció y no se registró ningún pago. Si quieres pagar, genera uno nuevo.' };
   }
+  if (pago.sin_intento) {
+    return { tipo: 'advertencia', texto: 'No se registró ningún pago. Si saliste antes de pagar, puedes intentarlo de nuevo.' };
+  }
   if (pago.estado === 'APROBADO') {
     return { tipo: 'exito', texto: `Pago aprobado: el plan ${pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.` };
   }
@@ -224,6 +227,35 @@ function avisoDeResultado(pago) {
   }
   return { tipo: 'advertencia', texto: 'El pago todavía no está confirmado. Puedes verificarlo luego en el historial.' };
 }
+
+/** Un cobro que pudo pagarse sin que la aplicación se enterara (se cerró la pestaña al pagar). */
+function porConfirmar(pago) {
+  const margen = pago.sin_intento ? DIA : 7 * DIA; // un pago en revisión puede tardar días
+  return pago.estado !== 'APROBADO' && Date.now() - new Date(pago.fecha).getTime() < margen;
+}
+
+/** Al entrar, pregunta por los cobros sin confirmar: no depende de volver desde la pasarela. */
+function usarPagosSinRegistrar(activo, alEncontrar) {
+  const hecho = useRef(false);
+  useEffect(() => {
+    if (!activo || hecho.current) return;
+    hecho.current = true;
+    (async () => {
+      const { pagos } = await servicioDatos.pagos();
+      let encontrado;
+      // Del más antiguo al más reciente: si se pagaron varios, manda el último.
+      for (const pago of (pagos || []).filter(porConfirmar).slice(0, 5).reverse()) {
+        const resultado = await servicioDatos.verificarPago(pago.id).catch(() => null);
+        if (resultado?.estado === 'APROBADO') encontrado = resultado;
+      }
+      if (encontrado) alEncontrar(encontrado);
+    })().catch(() => {}); // si no se puede preguntar ahora, se reintenta en la próxima visita
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activo]);
+}
+
+const avisoDeHallazgo = (pago) => `Confirmamos un pago que no se había registrado: el plan ${
+  pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.`;
 
 function HistorialPagos({ alVerificar, ocupado }) {
   const { datos, cargando, error, recargar } = usarDatos(servicioDatos.pagos, []);
@@ -272,6 +304,12 @@ export function MiPlan() {
   const [verificando, establecerVerificando] = useState(false);
   const retornoAtendido = useRef(false);
   const pagos = Boolean(actual?.pagos_activos);
+  // Al volver de la pasarela ya se verifica ese cobro: no se pregunta por los demás a la vez.
+  const volvio = useRef(parametros.has('pago'));
+  usarPagosSinRegistrar(pagos && !volvio.current, (pago) => {
+    establecerMensaje({ texto: avisoDeHallazgo(pago), tipo: 'exito' });
+    recargar();
+  });
 
   async function verificar(id, alVolver = false) {
     establecerVerificando(true);
@@ -360,6 +398,12 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
   const [guardando, establecerGuardando] = useState(false);
   const pedido = parametros.get('periodo') === 'anual' ? 'anual' : 'mensual';
   const pagos = Boolean(actual?.pagos_activos);
+  const [hallazgo, establecerHallazgo] = useState('');
+  // Antes de dejar pagar otra vez, se pregunta por lo que pudo quedar cobrado sin registrar.
+  usarPagosSinRegistrar(pagos, (pago) => {
+    establecerHallazgo(avisoDeHallazgo(pago));
+    recargar();
+  });
 
   const esActual = (plan) => plan.codigo === actual?.plan.codigo;
   /** El plan actual solo se puede volver a pagar si tiene fecha de vencimiento. */
@@ -430,6 +474,7 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
       : `Tu plan actual es ${actual?.plan.nombre || '…'}. Elige el que necesita tu institución.`}
     accion={<Link className="btn btn-secondary" to={RUTA_PLAN}><ArrowLeft size={16} aria-hidden="true" />Volver a Mi plan</Link>} />
     <Aviso mensaje={fallo} tipo="error" />
+    <Aviso mensaje={hallazgo} tipo="exito" />
     <Estado cargando={cargando || cargandoPlanes} error={error || errorPlanes}
       alReintentar={() => { recargar(); recargarPlanes(); }}>
       {actual && !elegido && <>
