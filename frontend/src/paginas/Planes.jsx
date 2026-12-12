@@ -22,6 +22,7 @@ const ESTADOS_PAGO = {
 const RUTA_PLAN = '/administrador/plan';
 const RUTA_ELEGIR = '/administrador/plan/elegir';
 const DIA = 86400000;
+const ID_DE_COBRO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const soles = (monto) => `S/ ${Number(monto).toLocaleString('es-PE', { maximumFractionDigits: 0 })}`;
 
@@ -268,14 +269,19 @@ export function MiPlan() {
   const retornoAtendido = useRef(false);
   const pagos = Boolean(actual?.pagos_activos);
 
-  async function verificar(id, pagoExterno) {
+  async function verificar(id, pagoExterno, alVolver = false) {
     establecerVerificando(true);
     establecerMensaje({ texto: 'Confirmando tu pago…', tipo: 'info' });
     try {
       establecerMensaje(avisoDeResultado(await servicioDatos.verificarPago(id, pagoExterno)));
       recargar();
-    } catch (fallo) { establecerMensaje({ texto: fallo.message, tipo: 'error' }); }
-    finally { establecerVerificando(false); }
+      return true;
+    } catch (fallo) {
+      const reintentable = alVolver && (!fallo.estado || fallo.estado >= 500);
+      establecerMensaje({ tipo: 'error', texto: reintentable
+        ? `${fallo.message} Recarga la página para volver a confirmar el pago.` : fallo.message });
+      return false;
+    } finally { establecerVerificando(false); }
   }
 
   // Regreso desde la pasarela: la dirección trae el pago; el resultado lo decide el servidor.
@@ -283,9 +289,14 @@ export function MiPlan() {
     const id = parametros.get('pago');
     if (!id || retornoAtendido.current) return;
     retornoAtendido.current = true;
+    const limpiar = () => establecerParametros({}, { replace: true });
+    // La dirección la puede escribir cualquiera y el identificador pasa a formar parte de una
+    // petición con la sesión del administrador: solo se usa si tiene la forma esperada.
+    if (!ID_DE_COBRO.test(id)) { limpiar(); return; }
     const externo = parametros.get('payment_id');
-    establecerParametros({}, { replace: true });
-    verificar(id, /^[0-9]+$/.test(externo || '') ? externo : undefined);
+    // Se limpia la dirección solo si hubo respuesta: si falla, recargar vuelve a intentarlo.
+    verificar(id, /^[0-9]+$/.test(externo || '') ? externo : undefined, true)
+      .then((confirmado) => { if (confirmado) limpiar(); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parametros]);
 
@@ -338,12 +349,13 @@ const irEnElNavegador = (url) => window.location.assign(url);
 /** Elegir plan y confirmar. La elección va en la dirección: se puede volver atrás y enlazar. */
 export function ElegirPlan({ irA = irEnElNavegador }) {
   const { datos: actual, cargando, error, recargar } = usarDatos(servicioDatos.suscripcion, []);
-  const { datos: oferta } = usarDatos(servicioDatos.planes, []);
+  const { datos: oferta, cargando: cargandoPlanes, error: errorPlanes, recargar: recargarPlanes } =
+    usarDatos(servicioDatos.planes, []);
   const [parametros, establecerParametros] = useSearchParams();
   const navegar = useNavigate();
   const [fallo, establecerFallo] = useState('');
   const [guardando, establecerGuardando] = useState(false);
-  const periodo = parametros.get('periodo') === 'anual' ? 'anual' : 'mensual';
+  const pedido = parametros.get('periodo') === 'anual' ? 'anual' : 'mensual';
   const pagos = Boolean(actual?.pagos_activos);
 
   const esActual = (plan) => plan.codigo === actual?.plan.codigo;
@@ -351,6 +363,20 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
   const disponible = (plan) => !esActual(plan) || Boolean(pagos && plan.precio_mensual > 0 && actual.vence_en);
   const elegido = actual && oferta?.planes?.find((plan) => plan.codigo === parametros.get('plan') && disponible(plan));
   const cobra = pagos && elegido?.precio_mensual > 0;
+  // Un enlace antiguo puede pedir el pago anual de un plan que ya no lo ofrece.
+  const periodo = elegido && !(elegido.precio_anual > 0) ? 'mensual' : pedido;
+
+  // Lo que el usuario tiene delante. Si cambia mientras se crea el cobro, no se le lleva a pagar.
+  const enPantalla = useRef('');
+  enPantalla.current = `${elegido?.codigo}|${periodo}`;
+  const montada = useRef(true);
+  useEffect(() => {
+    montada.current = true;
+    // Al volver con «Atrás», el navegador puede restaurar la página con el botón bloqueado.
+    const restaurar = (evento) => { if (evento.persisted) establecerGuardando(false); };
+    window.addEventListener('pageshow', restaurar);
+    return () => { montada.current = false; window.removeEventListener('pageshow', restaurar); };
+  }, []);
 
   const irAPaso = (plan, forma = periodo) => {
     establecerFallo('');
@@ -362,9 +388,12 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
     establecerFallo('');
     try {
       if (cobra) {
+        const eleccion = enPantalla.current;
         const cobro = await servicioDatos.crearPago(elegido.codigo, periodo);
-        irA(cobro.url);
-        return; // la página se abandona: el botón sigue deshabilitado
+        if (!montada.current) return;
+        if (enPantalla.current !== eleccion) establecerGuardando(false);
+        else irA(cobro.url); // la página se abandona: el botón sigue deshabilitado
+        return;
       }
       const respuesta = await servicioDatos.cambiarPlan(elegido.codigo);
       navegar(RUTA_PLAN, { state: { mensaje: respuesta.mensaje } });
@@ -372,6 +401,20 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
       establecerFallo(problema.message);
       establecerGuardando(false);
     }
+  }
+
+  /** Qué se pierde al confirmar: los cambios entre planes de pago no tienen vuelta atrás. */
+  function perdida() {
+    if (!pagos || !elegido || esActual(elegido) || !(actual.plan.precio_mensual > 0)) return '';
+    const nombre = actual.plan.nombre;
+    if (!actual.vence_en) {
+      return `Tu plan ${nombre} no tiene vencimiento. Si lo reemplazas, para volver a él tendrás que pagarlo.`;
+    }
+    const dias = diasRestantes(actual.vence_en);
+    const restante = dias === 1 ? 'el día que le queda' : `los ${dias} días que le quedan`;
+    return cobra
+      ? `Reemplaza al plan ${nombre} desde que se confirma el pago: pierdes ${restante}.`
+      : `Se aplica de inmediato: pierdes ${restante} a ${nombre} y para volver tendrás que pagar de nuevo.`;
   }
 
   const textoBoton = (plan) => {
@@ -384,7 +427,8 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
       : `Tu plan actual es ${actual?.plan.nombre || '…'}. Elige el que necesita tu institución.`}
     accion={<Link className="btn btn-secondary" to={RUTA_PLAN}><ArrowLeft size={16} aria-hidden="true" />Volver a Mi plan</Link>} />
     <Aviso mensaje={fallo} tipo="error" />
-    <Estado cargando={cargando} error={error} alReintentar={recargar}>
+    <Estado cargando={cargando || cargandoPlanes} error={error || errorPlanes}
+      alReintentar={() => { recargar(); recargarPlanes(); }}>
       {actual && !elegido && <>
         {pagos && <SelectorPeriodo planes={oferta?.planes} periodo={periodo}
           alCambiar={(forma) => establecerParametros({ periodo: forma }, { replace: true })} />}
@@ -399,13 +443,10 @@ export function ElegirPlan({ irA = irEnElNavegador }) {
         {cobra && <SelectorPeriodo planes={[elegido]} periodo={periodo}
           alCambiar={(forma) => irAPaso(elegido.codigo, forma)} />}
         <Precio plan={elegido} periodo={cobra ? periodo : 'mensual'} />
-        {cobra ? <>
-          <p>Activo hasta el <strong>{fecha(vencimientoEstimado(actual, elegido, periodo), 'long')}</strong>.</p>
-          {!esActual(elegido) && actual.plan.precio_mensual > 0 &&
-            <p className="descripcion">Reemplaza al plan {actual.plan.nombre} desde que se confirma el pago;
-              los días que le queden no se trasladan.</p>}
-        </> : <p className="descripcion">{pagos ? 'El plan gratuito se aplica de inmediato.'
-          : 'Pago simulado: no se realiza ningún cobro.'}</p>}
+        {cobra ? <p>Activo hasta el <strong>{fecha(vencimientoEstimado(actual, elegido, periodo), 'long')}</strong>.</p>
+          : !perdida() && <p className="descripcion">{pagos ? 'El plan gratuito se aplica de inmediato.'
+            : 'Pago simulado: no se realiza ningún cobro.'}</p>}
+        <Aviso mensaje={perdida()} tipo="advertencia" />
         <Lista plan={elegido} />
         {cobra && <p className="nota-plan">Modo de prueba: no se realiza ningún cobro real.</p>}
         <div className="acciones-encabezado">

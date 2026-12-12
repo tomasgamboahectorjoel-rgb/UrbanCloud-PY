@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { AuditoriaAdministrador, ConfiguracionAdministrador } from '../paginas/Administrador';
 import { ElegirPlan, MiPlan } from '../paginas/Planes';
 
@@ -46,11 +46,14 @@ beforeEach(() => {
   suscripcion();
 });
 
+const COBRO = '3f2b8c1a-9d4e-4b7a-8a21-5c6d7e8f9a0b';
+const Direccion = () => <span data-testid="direccion">{useLocation().search}</span>;
+
 function abrir(ruta = '/administrador/plan', props = {}) {
   return render(<MemoryRouter initialEntries={[ruta]}><Routes>
     <Route path="/administrador/plan" element={<MiPlan />} />
     <Route path="/administrador/plan/elegir" element={<ElegirPlan {...props} />} />
-  </Routes></MemoryRouter>);
+  </Routes><Direccion /></MemoryRouter>);
 }
 
 it('Mi plan muestra solo el plan contratado, cuánto le queda y cuándo vence', async () => {
@@ -116,10 +119,73 @@ it('sin pagos activos el cambio se confirma y vuelve a Mi plan', async () => {
 it('al volver de la pasarela verifica el pago y muestra el resultado', async () => {
   servicios.verificarPago.mockResolvedValue({ estado: 'APROBADO', nombre: 'Municipal',
     vence_en: '2027-01-11T12:00:00+00:00' });
-  abrir('/administrador/plan?pago=abc&payment_id=1000');
+  abrir(`/administrador/plan?pago=${COBRO}&payment_id=1000`);
   await screen.findByText('Pago aprobado: el plan Municipal está activo hasta el 11/01/2027.');
   expect(servicios.verificarPago).toHaveBeenCalledTimes(1);
-  expect(servicios.verificarPago).toHaveBeenCalledWith('abc', '1000');
+  expect(servicios.verificarPago).toHaveBeenCalledWith(COBRO, '1000');
+});
+
+it.each(['..%2F..%2Flogout%3F', 'abc', `${COBRO}%2F..`])(
+  'un enlace manipulado (%s) no envía ninguna petición', async (valor) => {
+    abrir(`/administrador/plan?pago=${valor}`);
+    await screen.findByRole('heading', { name: /Plan Básico/ });
+    expect(servicios.verificarPago).not.toHaveBeenCalled();
+  });
+
+it('si falla la confirmación al volver, conserva la dirección para reintentar', async () => {
+  servicios.verificarPago.mockRejectedValue(Object.assign(new Error('No hay conexión.'), { estado: 0 }));
+  abrir(`/administrador/plan?pago=${COBRO}`);
+  await screen.findByText('No hay conexión. Recarga la página para volver a confirmar el pago.');
+  expect(screen.getByTestId('direccion').textContent).toBe(`?pago=${COBRO}`);
+});
+
+it('si el usuario se va mientras se crea el cobro, no se le lleva a pagar', async () => {
+  let responder;
+  servicios.crearPago.mockReturnValue(new Promise((resolver) => { responder = resolver; }));
+  const irA = vi.fn();
+  abrir('/administrador/plan/elegir?plan=municipal&periodo=mensual', { irA });
+  fireEvent.click(await screen.findByRole('button', { name: 'Ir a pagar' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a Mi plan' }));
+  await screen.findByRole('heading', { name: /Plan Básico/ });
+  await act(async () => responder({ id: 'p1', url: 'https://pagar.ejemplo/1' }));
+  expect(irA).not.toHaveBeenCalled();
+});
+
+it('al volver con «Atrás» el botón de pago se puede usar otra vez', async () => {
+  servicios.crearPago.mockResolvedValue({ id: 'p1', url: 'https://pagar.ejemplo/1' });
+  const irA = vi.fn();
+  abrir('/administrador/plan/elegir?plan=municipal&periodo=mensual', { irA });
+  fireEvent.click(await screen.findByRole('button', { name: 'Ir a pagar' }));
+  await waitFor(() => expect(irA).toHaveBeenCalled());
+  expect(screen.getByRole('button', { name: 'Abriendo el pago…' }).disabled).toBe(true);
+  act(() => { window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })); });
+  expect(screen.getByRole('button', { name: 'Ir a pagar' }).disabled).toBe(false);
+});
+
+it.each([
+  ['basico', INTEGRAL, enDias(365), /pierdes los 365 días que le quedan a Integral/],
+  ['municipal', INTEGRAL, enDias(1), /desde que se confirma el pago: pierdes el día que le queda/],
+  ['basico', INTEGRAL, null, /no tiene vencimiento.*tendrás que pagarlo/],
+])('antes de pasar a %s avisa lo que se pierde', async (codigo, plan, vence, texto) => {
+  suscripcion({ plan, periodo: 'anual', vence_en: vence });
+  abrir(`/administrador/plan/elegir?plan=${codigo}`);
+  await screen.findByText(texto);
+});
+
+it('un enlace anual de un plan sin precio anual cae al pago mensual', async () => {
+  servicios.planes.mockResolvedValue({ planes: [BASICO, { ...MUNICIPAL, precio_anual: 0 }] });
+  servicios.crearPago.mockResolvedValue({ id: 'p1', url: 'https://pagar.ejemplo/1' });
+  abrir('/administrador/plan/elegir?plan=municipal&periodo=anual', { irA: vi.fn() });
+  fireEvent.click(await screen.findByRole('button', { name: 'Ir a pagar' }));
+  await waitFor(() => expect(servicios.crearPago).toHaveBeenCalledWith('municipal', 'mensual'));
+});
+
+it('si no cargan los planes lo dice y permite reintentar', async () => {
+  servicios.planes.mockRejectedValueOnce(new Error('No hay conexión.'));
+  abrir('/administrador/plan/elegir');
+  await screen.findByText('No hay conexión.');
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  await screen.findByRole('button', { name: 'Elegir Municipal' });
 });
 
 it('un pago pendiente se puede verificar desde el historial', async () => {

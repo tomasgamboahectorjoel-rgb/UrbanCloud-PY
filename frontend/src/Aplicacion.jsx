@@ -17,7 +17,7 @@ export function RutaProtegida({ roles, children }) {
   const { usuario, cargando } = usarSesion();
   const ubicacion = useLocation();
   if (cargando) return <div className="estado-panel pantalla-carga" role="status">Cargando UrbanCloud AI…</div>;
-  if (!usuario) return <Navigate to="/login" replace state={{ desde: ubicacion.pathname }} />;
+  if (!usuario) return <Navigate to="/login" replace state={{ desde: ubicacion.pathname + ubicacion.search }} />;
   if (roles && !roles.includes(usuario.rol)) return <Navigate to={rutasPorRol[usuario.rol]} replace />;
   return children;
 }

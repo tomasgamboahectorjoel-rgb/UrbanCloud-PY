@@ -42,7 +42,7 @@ export const servicioDatos = {
   cambiarPlan: (plan) => servicioHttp.cambiar('/suscripcion', { plan }),
   pagos: () => servicioHttp.obtener('/suscripcion/pagos'),
   crearPago: (plan, periodo) => servicioHttp.publicar('/suscripcion/pagos', { plan, periodo }),
-  verificarPago: (id, pagoExterno) => servicioHttp.publicar(`/suscripcion/pagos/${id}/verificar`,
+  verificarPago: (id, pagoExterno) => servicioHttp.publicar(`/suscripcion/pagos/${encodeURIComponent(id)}/verificar`,
     pagoExterno ? { pago_externo_id: pagoExterno } : {}),
   exportarIncidencias: () => servicioHttp.descargar('/administracion/incidencias/exportar'),
   exportarAuditoria: () => servicioHttp.descargar('/administracion/auditoria/exportar'),
