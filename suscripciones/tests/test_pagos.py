@@ -38,6 +38,8 @@ class PasarelaFalsa:
         self.caida = False
         self.auditoria = []
         self.pagos = 0
+        self.anuladas = []
+        self.no_anula = False
 
     def pagar(self, referencia, estado="approved", monto=None, moneda="PEN"):
         """Añade un intento a la orden de esa referencia y devuelve el id de la orden."""
@@ -70,6 +72,16 @@ class PasarelaFalsa:
                     "transactions": {"payments": []}}
                 return httpx.Response(201, json={
                     "id": identificador, "checkout_url": f"https://pagar.ejemplo/{len(self.cobros)}"})
+            if ruta.endswith("/cancel"):
+                orden = self.ordenes.get(ruta.split("/")[-2])
+                cobrada = orden and any(p["status"] == "processed"
+                                        for p in orden["transactions"]["payments"])
+                if self.no_anula or not orden or cobrada or orden["status"] == "canceled":
+                    return httpx.Response(409, json={})
+                assert solicitud.headers["x-idempotency-key"]
+                orden["status"] = "canceled"
+                self.anuladas.append(orden["id"])
+                return httpx.Response(200, json=orden)
             self.consultas.append(ruta)
             orden = self.ordenes.get(ruta.removeprefix("/v1/orders/"))
             return httpx.Response(200, json=orden) if orden else httpx.Response(404, json={})
@@ -265,6 +277,7 @@ def test_el_enlace_de_pago_vence_y_no_admite_efectivo(entorno):
 
 def test_el_historial_distingue_el_enlace_vencido_del_pago_en_curso(entorno):
     cliente, motor, falsa = entorno
+    falsa.no_anula = True  # aquí se prueba el plazo, no el cierre por un enlace nuevo
     sin_pagar, en_curso, sin_aviso = [cobrar(cliente).json()["id"] for _ in range(3)]
     falsa.pagar(en_curso, "pending")
     verificar(cliente, en_curso)
@@ -417,3 +430,58 @@ def test_los_pagos_no_arrancan_mal_configurados(monkeypatch, variables, falla):
         monkeypatch.setenv(nombre, valor)
     with pytest.raises(ValueError, match=falla):
         configurar()
+
+
+def historial(cliente):
+    return {p["id"]: p for p in cliente.get("/suscripcion/pagos").json()["pagos"]}
+
+
+def test_un_enlace_nuevo_anula_el_anterior(entorno):
+    cliente, _, falsa = entorno
+    primero = cobrar(cliente).json()["id"]
+    assert falsa.anuladas == []
+    segundo = cobrar(cliente, "integral").json()["id"]
+    assert falsa.anuladas == [f"ORD{1:026d}"]
+    anteriores = historial(cliente)
+    assert anteriores[primero]["enlace_vencido"] is True
+    assert anteriores[segundo]["enlace_vencido"] is False
+
+
+def test_tambien_anula_un_rechazado_que_aun_se_puede_reintentar(entorno):
+    cliente, _, falsa = entorno
+    primero = cobrar(cliente).json()["id"]
+    falsa.pagar(primero, "rejected")
+    verificar(cliente, primero)
+    cobrar(cliente)
+    assert falsa.anuladas == [f"ORD{1:026d}"]
+    assert historial(cliente)[primero]["estado"] == "RECHAZADO"
+
+
+def test_no_anula_lo_pagado_ni_lo_vencido(entorno):
+    cliente, motor, falsa = entorno
+    pagado = cobrar(cliente).json()["id"]
+    falsa.pagar(pagado)
+    cobrar(cliente, "integral")  # pagado en la pasarela pero aún sin confirmar aquí
+    assert falsa.anuladas == []
+    assert verificar(cliente, pagado).json()["estado"] == "APROBADO"
+    with motor.begin() as db:
+        db.execute(update(pagos).values(created_at=datetime.now(timezone.utc) - timedelta(hours=1)))
+    cobrar(cliente)
+    assert falsa.anuladas == []
+
+
+def test_si_no_se_puede_anular_la_compra_sigue(entorno):
+    cliente, _, falsa = entorno
+    primero = cobrar(cliente).json()["id"]
+    falsa.no_anula = True
+    assert cobrar(cliente).status_code == 201
+    assert historial(cliente)[primero]["enlace_vencido"] is False
+
+
+def test_se_distingue_salir_sin_pagar_de_un_pago_en_revision(entorno):
+    cliente, _, falsa = entorno
+    pago_id = cobrar(cliente).json()["id"]
+    assert verificar(cliente, pago_id).json()["sin_intento"] is True
+    falsa.pagar(pago_id, "pending")
+    resultado = verificar(cliente, pago_id).json()
+    assert (resultado["estado"], resultado["sin_intento"]) == ("PENDIENTE", False)

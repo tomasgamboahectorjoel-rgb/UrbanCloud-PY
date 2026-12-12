@@ -1,5 +1,6 @@
 """API de planes, suscripción y pagos, y consulta interna para el resto de servicios."""
 
+import asyncio
 import hmac
 import logging
 import uuid
@@ -151,6 +152,17 @@ def crear_app(config: Configuracion | None = None,
             await avisar_auditoria(solicitud, activacion["usuario_id"], "pago_aprobado",
                                    activacion["anterior"], activacion["nuevo"])
 
+    async def cerrar_enlaces_anteriores(solicitud: Request, cobro: MercadoPago) -> None:
+        """Deja un solo enlace vivo: uno olvidado no debe cobrar dos veces ni bajar el plan."""
+        motor = solicitud.app.state.motor
+        abiertos = await run_in_threadpool(con_base, lambda: repositorios.enlaces_abiertos(
+            motor, config.minutos_enlace))
+        cerrados = await asyncio.gather(*(cobro.anular(orden) for _, orden in abiertos))
+        for (anterior, _), cerrado in zip(abiertos, cerrados):
+            if cerrado:
+                await run_in_threadpool(
+                    con_base, lambda: repositorios.marcar_anulado(motor, anterior))
+
     @app.get("/health", tags=["Operación"])
     def salud():
         return {"estado": "ok", "componente": "suscripciones", "base_verificada": False}
@@ -202,6 +214,7 @@ def crear_app(config: Configuracion | None = None,
         except ErrorPasarela as error:
             registro.warning("No se pudo crear el cobro: %s", error)
             raise HTTPException(503, PASARELA_NO_DISPONIBLE) from None
+        await cerrar_enlaces_anteriores(solicitud, cobro)
         # Se guarda antes de entregar la dirección: nadie puede pagar un cobro sin registro.
         await run_in_threadpool(con_base, lambda: repositorios.guardar_pago(
             motor, pago_id, int(admin["id"]), cotizacion, preferencia))

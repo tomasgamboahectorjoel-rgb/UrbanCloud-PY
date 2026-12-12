@@ -157,12 +157,21 @@ def guardar_pago(motor: Engine, pago_id: uuid.UUID, usuario_id: int, cotizacion:
             created_at=instante, updated_at=instante))
 
 
+# Marca en «detalle» de un enlace que se cerró porque se generó otro.
+ANULADO = "anulado"
+
+
+def _enlace_abierto(fila, minutos_enlace: int) -> bool:
+    return (fila["detalle"] != ANULADO
+            and _utc(fila["created_at"]) + timedelta(minutes=minutos_enlace) > ahora())
+
+
 def _pago(fila, minutos_enlace: int) -> dict:
-    # Sin ningún pago informado y con el plazo cumplido: ese enlace ya no se puede usar.
-    vencido = (fila["estado"] == "PENDIENTE" and not fila["pago_externo_id"]
-               and _utc(fila["created_at"]) + timedelta(minutes=minutos_enlace) <= ahora())
+    # Sin ningún pago informado: o el comprador no llegó a pagar o aún no se le ha preguntado.
+    sin_intento = fila["estado"] == "PENDIENTE" and not fila["pago_externo_id"]
     return {
-        "enlace_vencido": vencido,
+        "sin_intento": sin_intento,
+        "enlace_vencido": sin_intento and not _enlace_abierto(fila, minutos_enlace),
         "id": str(fila["id"]), "plan": fila["codigo"], "nombre": fila["nombre"],
         "periodo": fila["periodo"], "monto": float(fila["monto"]),
         "moneda": fila["moneda"].strip(), "estado": fila["estado"],
@@ -181,6 +190,24 @@ def listar_pagos(motor: Engine, minutos_enlace: int, limite: int = 20) -> list[d
             _consulta_pagos().order_by(pagos.c.created_at.desc()).limit(limite)
         ).mappings().all()
     return [_pago(fila, minutos_enlace) for fila in filas]
+
+
+def enlaces_abiertos(motor: Engine, minutos_enlace: int) -> list[tuple[uuid.UUID, str]]:
+    """Cobros que todavía se podrían pagar: (identificador propio, orden de la pasarela)."""
+    with motor.connect() as conexion:
+        filas = conexion.execute(
+            select(pagos).where(pagos.c.estado != "APROBADO")
+            .order_by(pagos.c.created_at.desc()).limit(5)
+        ).mappings().all()
+    return [(fila["id"], fila["preferencia_id"]) for fila in filas
+            if fila["preferencia_id"] and _enlace_abierto(fila, minutos_enlace)]
+
+
+def marcar_anulado(motor: Engine, pago_id: uuid.UUID) -> None:
+    with motor.begin() as conexion:
+        conexion.execute(update(pagos).where(
+            pagos.c.id == pago_id, pagos.c.estado != "APROBADO"
+        ).values(detalle=ANULADO, updated_at=ahora()))
 
 
 def orden_de(motor: Engine, pago_id: uuid.UUID) -> str:

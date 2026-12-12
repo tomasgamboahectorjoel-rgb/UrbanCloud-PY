@@ -10,6 +10,8 @@ import httpx
 from .configuracion import Configuracion, es_local
 
 ESPERA = 10
+# Anular un enlace anterior no debe retrasar la compra nueva.
+ESPERA_ANULAR = 4
 ID_DE_ORDEN = re.compile(r"ORD[A-Z0-9]{1,37}")
 # El efectivo se paga días después y se saltaría el vencimiento del enlace. Excluirlo solo por
 # tipo no basta: en Perú «Banca y agentes» sigue apareciendo si no se excluyen los medios.
@@ -31,10 +33,10 @@ class MercadoPago:
         self._config = config
 
     async def _pedir(self, metodo: str, ruta: str, cabeceras: dict | None = None,
-                     **opciones) -> httpx.Response:
+                     espera: float = ESPERA, **opciones) -> httpx.Response:
         try:
             return await self._cliente.request(
-                metodo, self._config.mp_api + ruta, timeout=ESPERA,
+                metodo, self._config.mp_api + ruta, timeout=espera,
                 headers={"Authorization": f"Bearer {self._config.mp_token}", **(cabeceras or {})},
                 **opciones)
         except httpx.RequestError as error:
@@ -83,6 +85,17 @@ class MercadoPago:
         if urlsplit(destino).scheme != "https" and not simulador:
             raise ErrorPasarela("dirección de pago no segura")
         return identificador, destino
+
+    async def anular(self, orden_id: str) -> bool:
+        """Cierra un enlace sin pagar. False si no se pudo (por ejemplo, ya está pagado)."""
+        if not ID_DE_ORDEN.fullmatch(orden_id):
+            return False
+        try:
+            respuesta = await self._pedir("POST", f"/v1/orders/{orden_id}/cancel",
+                                          {"X-Idempotency-Key": f"anular-{orden_id}"}, ESPERA_ANULAR)
+        except ErrorPasarela:
+            return False
+        return respuesta.status_code == 200
 
     async def consultar(self, orden_id: str) -> dict | None:
         """La orden: su referencia y sus pagos. None si el identificador no existe."""
