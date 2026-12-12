@@ -259,6 +259,7 @@ def test_el_enlace_de_pago_vence_y_no_admite_efectivo(entorno):
     medios = cobro["config"]["payment_method"]
     assert medios["not_allowed_types"] == ["ticket", "atm"]
     assert medios["not_allowed_ids"] == ["pagoefectivo_atm", "paycash"]
+    assert medios["max_installments"] == 1
     assert actual(cliente)["minutos_enlace"] == 5
 
 

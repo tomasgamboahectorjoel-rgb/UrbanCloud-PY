@@ -13,8 +13,10 @@ ESPERA = 10
 ID_DE_ORDEN = re.compile(r"ORD[A-Z0-9]{1,37}")
 # El efectivo se paga días después y se saltaría el vencimiento del enlace. Excluirlo solo por
 # tipo no basta: en Perú «Banca y agentes» sigue apareciendo si no se excluyen los medios.
-SIN_EFECTIVO = {"not_allowed_types": ["ticket", "atm"],
-                "not_allowed_ids": ["pagoefectivo_atm", "paycash"]}
+# Sin cuotas: cada periodo se paga de una vez.
+MEDIOS_DE_PAGO = {"not_allowed_types": ["ticket", "atm"],
+                  "not_allowed_ids": ["pagoefectivo_atm", "paycash"],
+                  "max_installments": 1}
 # Estados de un pago de la orden que ya no terminarán en cobro.
 SIN_COBRO = {"failed", "rejected", "canceled", "cancelled", "expired", "refunded", "charged_back"}
 
@@ -69,7 +71,7 @@ class MercadoPago:
             "expiration_time": f"PT{self._config.minutos_enlace}M",
             "items": [{"title": titulo, "quantity": 1, "unit_price": importe}],
             "config": {"online": enlaces,
-                       "payment_method": SIN_EFECTIVO},
+                       "payment_method": MEDIOS_DE_PAGO},
         }
         cuerpo = self._cuerpo(await self._pedir(
             "POST", "/v1/orders", {"X-Idempotency-Key": referencia}, json=datos))
