@@ -28,22 +28,28 @@ def _plan(identificador, codigo, nombre, mensual, anual, cuentas):
 
 
 class PasarelaFalsa:
-    """Responde como Mercado Pago a lo que usa el servicio."""
+    """Responde como la API de Orders de Mercado Pago a lo que usa el servicio."""
 
     def __init__(self):
-        self.preferencias = []
-        self.pagos = {}
+        self.cobros = []      # cuerpos recibidos al crear cada orden
+        self.cabeceras = []
+        self.ordenes = {}
+        self.consultas = []
         self.caida = False
         self.auditoria = []
+        self.pagos = 0
 
     def pagar(self, referencia, estado="approved", monto=None, moneda="PEN"):
-        cobro = next(p for p in self.preferencias if p["external_reference"] == referencia)
-        numero = str(1000 + len(self.pagos))
-        self.pagos[numero] = {
-            "id": int(numero), "status": estado, "status_detail": estado,
-            "external_reference": referencia, "currency_id": moneda,
-            "transaction_amount": cobro["items"][0]["unit_price"] if monto is None else monto}
-        return numero
+        """Añade un intento a la orden de esa referencia y devuelve el id de la orden."""
+        orden = next(o for o in self.ordenes.values() if o["external_reference"] == referencia)
+        self.pagos += 1
+        situacion = {"approved": "processed", "rejected": "failed", "pending": "processing"}[estado]
+        importe = orden["total_amount"] if monto is None else f"{monto:.2f}"
+        orden["currency"] = moneda
+        orden["transactions"]["payments"].append({
+            "id": f"PAY{self.pagos:026d}", "status": situacion, "status_detail": situacion,
+            "amount": importe, "paid_amount": importe if estado == "approved" else "0.00"})
+        return orden["id"]
 
     def __call__(self, solicitud: httpx.Request) -> httpx.Response:
         host, ruta = solicitud.url.host, solicitud.url.path
@@ -54,18 +60,19 @@ class PasarelaFalsa:
             assert solicitud.headers["authorization"] == "Bearer TOKEN-DE-PRUEBA"
             if self.caida:
                 raise httpx.ConnectError("sin red", request=solicitud)
-            if ruta == "/checkout/preferences":
-                self.preferencias.append(json.loads(solicitud.content))
-                numero = len(self.preferencias)
+            if ruta == "/v1/orders" and solicitud.method == "POST":
+                cuerpo = json.loads(solicitud.content)
+                self.cobros.append(cuerpo)
+                self.cabeceras.append(solicitud.headers)
+                identificador = f"ORD{len(self.cobros):026d}"
+                self.ordenes[identificador] = {
+                    **cuerpo, "id": identificador, "status": "created", "currency": "PEN",
+                    "transactions": {"payments": []}}
                 return httpx.Response(201, json={
-                    "id": f"pref-{numero}", "init_point": f"https://pagar.ejemplo/{numero}"})
-            if ruta == "/v1/payments/search":
-                referencia = solicitud.url.params["external_reference"]
-                return httpx.Response(200, json={"results": [
-                    p for p in reversed(list(self.pagos.values()))
-                    if p["external_reference"] == referencia]})
-            pago = self.pagos.get(ruta.rsplit("/", 1)[1])
-            return httpx.Response(200, json=pago) if pago else httpx.Response(404, json={})
+                    "id": identificador, "checkout_url": f"https://pagar.ejemplo/{len(self.cobros)}"})
+            self.consultas.append(ruta)
+            orden = self.ordenes.get(ruta.removeprefix("/v1/orders/"))
+            return httpx.Response(200, json=orden) if orden else httpx.Response(404, json={})
         cookie = solicitud.headers.get("cookie", "")
         if "uc_access=" not in cookie:
             return httpx.Response(401, json={"mensaje": "Sesión terminada."})
@@ -110,8 +117,8 @@ def cobrar(cliente, plan="municipal", periodo="mensual"):
     return cliente.post("/suscripcion/pagos", json={"plan": plan, "periodo": periodo}, headers=CSRF)
 
 
-def verificar(cliente, pago_id, **datos):
-    return cliente.post(f"/suscripcion/pagos/{pago_id}/verificar", json=datos, headers=CSRF)
+def verificar(cliente, pago_id):
+    return cliente.post(f"/suscripcion/pagos/{pago_id}/verificar", json={}, headers=CSRF)
 
 
 def actual(cliente):
@@ -135,10 +142,17 @@ def test_el_monto_sale_de_la_base(entorno, periodo, monto):
     assert respuesta.status_code == 201
     pago_id = respuesta.json()["id"]
     assert respuesta.json()["url"] == "https://pagar.ejemplo/1"
-    cobro = falsa.preferencias[0]
-    assert cobro["items"][0]["unit_price"] == monto and cobro["items"][0]["currency_id"] == "PEN"
-    assert cobro["external_reference"] == pago_id and cobro["auto_return"] == "approved"
-    assert cobro["back_urls"]["success"] == f"{PUBLICA}/administrador/plan?pago={pago_id}"
+    cobro = falsa.cobros[0]
+    importe = f"{monto}.00"
+    assert cobro["total_amount"] == importe
+    assert cobro["items"] == [{"title": cobro["items"][0]["title"], "quantity": 1,
+                               "unit_price": importe}]
+    assert (cobro["type"], cobro["processing_mode"]) == ("online", "manual")
+    assert cobro["external_reference"] == pago_id
+    enlaces = cobro["config"]["online"]
+    assert enlaces["success_url"] == f"{PUBLICA}/administrador/plan?pago={pago_id}"
+    assert enlaces["auto_return"] == "approved"
+    assert falsa.cabeceras[0]["x-idempotency-key"] == pago_id
     (fila,) = filas(motor, pagos)
     assert (fila["estado"], fila["monto"], fila["usuario_id"]) == ("PENDIENTE", monto, 7)
     assert actual(cliente)["plan"]["codigo"] == "basico"  # crear el cobro no activa nada
@@ -160,8 +174,8 @@ def test_quien_puede_pagar_y_que(entorno):
 def test_pago_aprobado_activa_el_plan_una_sola_vez(entorno):
     cliente, motor, falsa = entorno
     pago_id = cobrar(cliente).json()["id"]
-    numero = falsa.pagar(pago_id)
-    respuesta = verificar(cliente, pago_id, pago_externo_id=numero)
+    falsa.pagar(pago_id)
+    respuesta = verificar(cliente, pago_id)
     assert respuesta.json()["estado"] == "APROBADO"
     estado = actual(cliente)
     assert estado["plan"]["codigo"] == "municipal" and estado["periodo"] == "mensual"
@@ -175,12 +189,13 @@ def test_pago_aprobado_activa_el_plan_una_sola_vez(entorno):
     assert listado[0]["nombre"] == "Municipal" and listado[0]["estado"] == "APROBADO"
 
 
-def test_verificar_sin_identificador_busca_por_referencia(entorno):
+def test_verificar_consulta_la_orden_guardada(entorno):
     cliente, _, falsa = entorno
     pago_id = cobrar(cliente).json()["id"]
     assert verificar(cliente, pago_id).json()["estado"] == "PENDIENTE"
     falsa.pagar(pago_id)
     assert verificar(cliente, pago_id).json()["estado"] == "APROBADO"
+    assert set(falsa.consultas) == {"/v1/orders/ORD" + "1".zfill(26)}
 
 
 def test_rechazado_no_activa_y_un_reintento_si(entorno):
@@ -195,24 +210,24 @@ def test_rechazado_no_activa_y_un_reintento_si(entorno):
 
 
 @pytest.mark.parametrize("por_aviso", [False, True])
-def test_un_segundo_pago_del_mismo_cobro_tambien_se_acredita_una_vez(entorno, por_aviso):
+def test_un_segundo_pago_de_la_misma_orden_tambien_se_acredita_una_vez(entorno, por_aviso):
     cliente, motor, falsa = entorno
     pago_id = cobrar(cliente).json()["id"]
-    primero = falsa.pagar(pago_id)
-    verificar(cliente, pago_id, pago_externo_id=primero)
-    segundo = falsa.pagar(pago_id)
+    falsa.pagar(pago_id)
+    verificar(cliente, pago_id)
+    orden = falsa.pagar(pago_id)
     for _ in range(2):  # repetir el aviso o la verificación no vuelve a sumar
         if por_aviso:
-            respuesta = cliente.post(f"/pagos/aviso?data.id={segundo}&type=payment",
-                                     headers=_firmar(segundo))
+            respuesta = cliente.post(f"/pagos/aviso?data.id={orden}&type=order",
+                                     headers=_firmar(orden))
         else:
-            respuesta = verificar(cliente, pago_id, pago_externo_id=segundo)
+            respuesta = verificar(cliente, pago_id)
         assert respuesta.status_code == 200
     estado = actual(cliente)
     assert 59.9 < dias_hasta(estado["vence_en"]) <= 60
     assert [(f["estado"], f["monto"]) for f in filas(motor, pagos)] == [("APROBADO", 199)] * 2
     assert len(falsa.auditoria) == 2
-    assert verificar(cliente, pago_id, pago_externo_id=segundo).json()["vence_en"] == estado["vence_en"]
+    assert verificar(cliente, pago_id).json()["vence_en"] == estado["vence_en"]
 
 
 def test_dos_aprobados_sin_aviso_se_acreditan_al_verificar(entorno):
@@ -227,30 +242,29 @@ def test_dos_aprobados_sin_aviso_se_acreditan_al_verificar(entorno):
 def test_sobre_un_cobro_aprobado_un_rechazo_o_una_pasarela_caida_no_cambian_nada(entorno):
     cliente, motor, falsa = entorno
     pago_id = cobrar(cliente).json()["id"]
-    verificar(cliente, pago_id, pago_externo_id=falsa.pagar(pago_id))
-    rechazo = falsa.pagar(pago_id, "rejected")
-    assert verificar(cliente, pago_id, pago_externo_id=rechazo).json()["estado"] == "APROBADO"
+    falsa.pagar(pago_id)
+    verificar(cliente, pago_id)
+    falsa.pagar(pago_id, "rejected")
+    assert verificar(cliente, pago_id).json()["estado"] == "APROBADO"
     falsa.caida = True
-    assert verificar(cliente, pago_id, pago_externo_id=rechazo).json()["estado"] == "APROBADO"
+    assert verificar(cliente, pago_id).json()["estado"] == "APROBADO"
     assert len(filas(motor, pagos)) == 1
 
 
 def test_el_enlace_de_pago_vence_y_no_admite_efectivo(entorno):
     cliente, _, falsa = entorno
     cobrar(cliente)
-    cobro = falsa.preferencias[0]
-    assert cobro["expires"] is True
-    assert cobro["expiration_date_to"].endswith("-05:00")
-    assert 4.9 / 1440 < dias_hasta(cobro["expiration_date_to"]) <= 5 / 1440
-    assert dias_hasta(cobro["expiration_date_from"]) < 0
-    assert cobro["payment_methods"]["excluded_payment_types"] == [{"id": "ticket"}, {"id": "atm"}]
+    cobro = falsa.cobros[0]
+    assert cobro["expiration_time"] == "PT5M"
+    assert cobro["config"]["payment_method"]["not_allowed_types"] == ["ticket", "atm"]
     assert actual(cliente)["minutos_enlace"] == 5
 
 
 def test_el_historial_distingue_el_enlace_vencido_del_pago_en_curso(entorno):
     cliente, motor, falsa = entorno
     sin_pagar, en_curso, sin_aviso = [cobrar(cliente).json()["id"] for _ in range(3)]
-    verificar(cliente, en_curso, pago_externo_id=falsa.pagar(en_curso, "pending"))
+    falsa.pagar(en_curso, "pending")
+    verificar(cliente, en_curso)
     falsa.pagar(sin_aviso)
     vencidos = lambda: {p["id"]: p["enlace_vencido"]
                         for p in cliente.get("/suscripcion/pagos").json()["pagos"]}
@@ -276,10 +290,9 @@ def test_un_pago_que_no_coincide_no_activa(entorno, trampa):
 def test_el_pago_de_otro_cobro_no_sirve(entorno):
     cliente, _, falsa = entorno
     primero = cobrar(cliente, "municipal").json()["id"]
-    ajeno = falsa.pagar(primero)
+    falsa.pagar(primero)
     segundo = cobrar(cliente, "integral").json()["id"]
-    assert verificar(cliente, segundo, pago_externo_id=ajeno).json()["estado"] == "PENDIENTE"
-    assert verificar(cliente, segundo, pago_externo_id="../x").status_code == 422
+    assert verificar(cliente, segundo).json()["estado"] == "PENDIENTE"
     assert actual(cliente)["plan"]["codigo"] == "basico"
 
 
@@ -339,32 +352,34 @@ def test_si_la_pasarela_no_responde_no_queda_registro(entorno):
 
 
 def _firmar(data_id, solicitud="pedido-1", marca="1700000000", secreto=SECRETO):
-    texto = f"id:{data_id};request-id:{solicitud};ts:{marca};"
+    texto = f"id:{data_id.lower()};request-id:{solicitud};ts:{marca};"
     firma = hmac.new(secreto.encode(), texto.encode(), hashlib.sha256).hexdigest()
     return {"x-signature": f"ts={marca},v1={firma}", "x-request-id": solicitud}
 
 
 def test_el_aviso_firmado_activa_sin_sesion(entorno):
     cliente, _, falsa = entorno
-    pago_id = cobrar(cliente).json()["id"]
-    numero = falsa.pagar(pago_id)
+    orden = falsa.pagar(cobrar(cliente).json()["id"])
     cliente.cookies.clear()
-    ruta = f"/pagos/aviso?data.id={numero}&type=payment"
+    ruta = f"/pagos/aviso?data.id={orden}&type=order"
     assert cliente.post(ruta).status_code == 401
-    assert cliente.post(ruta, headers=_firmar(numero, secreto="otro")).status_code == 401
+    assert cliente.post(ruta, headers=_firmar(orden, secreto="otro")).status_code == 401
     for _ in range(2):
-        respuesta = cliente.post(ruta, headers=_firmar(numero), json={"type": "payment"})
+        respuesta = cliente.post(ruta, headers=_firmar(orden), json={"type": "order"})
         assert respuesta.status_code == 200
     cliente.cookies.set("uc_access", "Administrador")
     assert actual(cliente)["plan"]["codigo"] == "municipal"
     assert len(falsa.auditoria) == 1
 
 
-def test_el_aviso_de_un_pago_desconocido_se_recibe_sin_efecto(entorno):
-    cliente, _, _ = entorno
-    respuesta = cliente.post("/pagos/aviso?data.id=999&type=payment", headers=_firmar("999"))
+@pytest.mark.parametrize("orden", ["ORD99999999999999999999999999", "../v1/payments", "123"])
+def test_el_aviso_de_una_orden_desconocida_o_rara_no_tiene_efecto(entorno, orden):
+    cliente, _, falsa = entorno
+    respuesta = cliente.post("/pagos/aviso", params={"data.id": orden, "type": "order"},
+                             headers=_firmar(orden))
     assert respuesta.status_code == 200
     assert actual(cliente)["plan"]["codigo"] == "basico"
+    assert all(consulta.startswith("/v1/orders/ORD") for consulta in falsa.consultas)
 
 
 def test_con_pagos_apagados_todo_queda_como_antes():
@@ -372,7 +387,7 @@ def test_con_pagos_apagados_todo_queda_como_antes():
     with _abrir(motor, falsa, activos=False) as cliente:
         cliente.cookies.set("uc_access", "Administrador")
         assert cobrar(cliente).status_code == 409
-        assert cliente.post("/pagos/aviso?data.id=1", headers=_firmar("1")).status_code == 409
+        assert cliente.post("/pagos/aviso?data.id=ORD1", headers=_firmar("ORD1")).status_code == 409
         respuesta = cliente.patch("/suscripcion", headers=CSRF, json={"plan": "integral"})
         assert respuesta.status_code == 200 and "simulado" in respuesta.json()["mensaje"]
         assert actual(cliente)["pagos_activos"] is False

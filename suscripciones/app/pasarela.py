@@ -1,9 +1,8 @@
-"""Adaptador de Mercado Pago (Checkout Pro). Es el único punto que conoce a la pasarela."""
+"""Adaptador de Mercado Pago (Checkout Pro con la API de Orders). Es el único punto que conoce a la pasarela."""
 
 import hashlib
 import hmac
 import re
-from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 import httpx
@@ -11,10 +10,11 @@ import httpx
 from .configuracion import Configuracion, es_local
 
 ESPERA = 10
-ID_DE_PAGO = re.compile(r"[0-9]{1,30}")
-ZONA = timezone(timedelta(hours=-5))  # Lima
+ID_DE_ORDEN = re.compile(r"ORD[A-Z0-9]{1,37}")
 # El efectivo se paga días después y se saltaría el vencimiento del enlace.
-SIN_EFECTIVO = [{"id": "ticket"}, {"id": "atm"}]
+SIN_EFECTIVO = ["ticket", "atm"]
+# Estados de un pago de la orden que ya no terminarán en cobro.
+SIN_COBRO = {"failed", "rejected", "canceled", "cancelled", "expired", "refunded", "charged_back"}
 
 
 class ErrorPasarela(Exception):
@@ -26,11 +26,13 @@ class MercadoPago:
         self._cliente = cliente
         self._config = config
 
-    async def _pedir(self, metodo: str, ruta: str, **opciones) -> httpx.Response:
+    async def _pedir(self, metodo: str, ruta: str, cabeceras: dict | None = None,
+                     **opciones) -> httpx.Response:
         try:
             return await self._cliente.request(
                 metodo, self._config.mp_api + ruta, timeout=ESPERA,
-                headers={"Authorization": f"Bearer {self._config.mp_token}"}, **opciones)
+                headers={"Authorization": f"Bearer {self._config.mp_token}", **(cabeceras or {})},
+                **opciones)
         except httpx.RequestError as error:
             raise ErrorPasarela(type(error).__name__) from None
 
@@ -46,48 +48,66 @@ class MercadoPago:
             raise ErrorPasarela("respuesta inesperada")
         return cuerpo
 
-    async def crear_cobro(self, referencia: str, titulo: str, monto: float,
-                          moneda: str) -> tuple[str, str]:
-        """Crea la preferencia y devuelve su identificador y la página donde se paga."""
+    async def crear_cobro(self, referencia: str, titulo: str, monto: float) -> tuple[str, str]:
+        """Crea la orden y devuelve su identificador y la página donde se paga.
+
+        La moneda la fija el país de la cuenta vendedora; se comprueba al confirmar el pago.
+        """
         regreso = f"{self._config.url_publica}/administrador/plan?pago={referencia}"
-        ahora = datetime.now(ZONA)
-        datos = {
-            "expires": True,
-            "expiration_date_from": (ahora - timedelta(minutes=1)).isoformat(timespec="milliseconds"),
-            "expiration_date_to": (ahora + timedelta(minutes=self._config.minutos_enlace)
-                                   ).isoformat(timespec="milliseconds"),
-            "payment_methods": {"excluded_payment_types": SIN_EFECTIVO},
-            "items": [{"id": referencia, "title": titulo, "quantity": 1,
-                       "currency_id": moneda, "unit_price": monto}],
-            "external_reference": referencia,
-            "back_urls": {"success": regreso, "failure": regreso, "pending": regreso},
-        }
+        enlaces = {"success_url": regreso, "failure_url": regreso, "pending_url": regreso}
         # El regreso automático solo se admite con HTTPS.
         if regreso.startswith("https://"):
-            datos["auto_return"] = "approved"
-        cuerpo = self._cuerpo(await self._pedir("POST", "/checkout/preferences", json=datos))
-        identificador, destino = cuerpo.get("id"), cuerpo.get("init_point")
-        if not identificador or not isinstance(destino, str):
-            raise ErrorPasarela("preferencia incompleta")
+            enlaces["auto_return"] = "approved"
+        importe = f"{monto:.2f}"
+        datos = {
+            "type": "online",
+            "processing_mode": "manual",
+            "total_amount": importe,
+            "external_reference": referencia,
+            "expiration_time": f"PT{self._config.minutos_enlace}M",
+            "items": [{"title": titulo, "quantity": 1, "unit_price": importe}],
+            "config": {"online": enlaces,
+                       "payment_method": {"not_allowed_types": SIN_EFECTIVO}},
+        }
+        cuerpo = self._cuerpo(await self._pedir(
+            "POST", "/v1/orders", {"X-Idempotency-Key": referencia}, json=datos))
+        identificador, destino = cuerpo.get("id"), cuerpo.get("checkout_url")
+        if not (isinstance(identificador, str) and ID_DE_ORDEN.fullmatch(identificador)
+                and isinstance(destino, str)):
+            raise ErrorPasarela("orden incompleta")
         simulador = es_local(self._config.mp_api) and es_local(destino)
         if urlsplit(destino).scheme != "https" and not simulador:
             raise ErrorPasarela("dirección de pago no segura")
-        return str(identificador), destino
+        return identificador, destino
 
-    async def consultar(self, pago_externo_id: str) -> dict | None:
-        """Datos de un pago; None si el identificador no existe."""
-        if not ID_DE_PAGO.fullmatch(pago_externo_id):
+    async def consultar(self, orden_id: str) -> dict | None:
+        """La orden: su referencia y sus pagos. None si el identificador no existe."""
+        if not ID_DE_ORDEN.fullmatch(orden_id):
             return None
-        respuesta = await self._pedir("GET", f"/v1/payments/{pago_externo_id}")
+        respuesta = await self._pedir("GET", f"/v1/orders/{orden_id}")
         if respuesta.status_code == 404:
             return None
-        return self._cuerpo(respuesta)
+        orden = self._cuerpo(respuesta)
+        transacciones = orden.get("transactions")
+        pagos = transacciones.get("payments") if isinstance(transacciones, dict) else None
+        return {"referencia": str(orden.get("external_reference")),
+                "pagos": [self._pago(orden, pago) for pago in pagos
+                          if isinstance(pago, dict)] if isinstance(pagos, list) else []}
 
-    async def buscar(self, referencia: str) -> list[dict]:
-        """Intentos de pago de una referencia, del más reciente al más antiguo."""
-        cuerpo = self._cuerpo(await self._pedir("GET", "/v1/payments/search", params={
-            "external_reference": referencia, "sort": "date_created", "criteria": "desc"}))
-        return [pago for pago in cuerpo.get("results") or [] if isinstance(pago, dict)]
+    @staticmethod
+    def _pago(orden: dict, pago: dict) -> dict:
+        """Un pago de la orden, con los nombres que entiende el resto del servicio."""
+        estado = str(pago.get("status"))
+        aprobado = estado == "processed"
+        return {
+            "id": pago.get("id"),
+            "status": "approved" if aprobado else "rejected" if estado in SIN_COBRO else "pending",
+            "status_detail": pago.get("status_detail"),
+            "external_reference": orden.get("external_reference"),
+            "currency_id": orden.get("currency"),
+            # En un pago no cobrado «paid_amount» vale cero: se compara lo pedido.
+            "transaction_amount": (aprobado and pago.get("paid_amount")) or pago.get("amount"),
+        }
 
     def firma_valida(self, firma: str, id_solicitud: str, data_id: str) -> bool:
         """Comprueba la cabecera x-signature (ts=...,v1=...) de un aviso."""

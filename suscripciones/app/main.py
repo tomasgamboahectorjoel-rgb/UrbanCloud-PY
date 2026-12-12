@@ -34,10 +34,6 @@ class NuevoPago(BaseModel):
     periodo: Literal["mensual", "anual"]
 
 
-class Verificacion(BaseModel):
-    pago_externo_id: str | None = Field(default=None, pattern=r"^[0-9]{1,30}$")
-
-
 class Uso(BaseModel):
     cantidad: int = Field(default=1, ge=1, le=1000)
 
@@ -202,7 +198,7 @@ def crear_app(config: Configuracion | None = None,
         try:
             preferencia, destino = await cobro.crear_cobro(
                 str(pago_id), f"UrbanCloud AI - Plan {cotizacion['nombre']} ({datos.periodo})",
-                cotizacion["monto"], cotizacion["moneda"])
+                cotizacion["monto"])
         except ErrorPasarela as error:
             registro.warning("No se pudo crear el cobro: %s", error)
             raise HTTPException(503, PASARELA_NO_DISPONIBLE) from None
@@ -217,39 +213,32 @@ def crear_app(config: Configuracion | None = None,
             solicitud.app.state.motor, config.minutos_enlace))}
 
     @app.post("/suscripcion/pagos/{pago_id}/verificar", tags=["Pagos"])
-    async def verificar_pago(solicitud: Request, pago_id: uuid.UUID, datos: Verificacion,
+    async def verificar_pago(solicitud: Request, pago_id: uuid.UUID,
                              _admin: dict = Depends(exigir_administrador)):
-        """Pregunta a la pasarela por el pago: no depende de que llegue su aviso."""
+        """Pregunta a la pasarela por la orden: no depende de que llegue su aviso."""
         cobro = pasarela(solicitud)
         motor = solicitud.app.state.motor
-        pago = await run_in_threadpool(con_base, lambda: repositorios.buscar_pago(
-            motor, pago_id, config.minutos_enlace))
+
+        def leer():
+            return run_in_threadpool(con_base, lambda: repositorios.buscar_pago(
+                motor, pago_id, config.minutos_enlace))
+
+        pago = await leer()
         if pago is None:
             raise HTTPException(404, "No encontramos lo que buscas.")
-        aprobado = pago["estado"] == "APROBADO"
-        # Un cobro aprobado solo se vuelve a consultar si llega un número de pago: puede ser otro.
-        if aprobado and not datos.pago_externo_id:
-            return pago
+        orden_id = await run_in_threadpool(
+            con_base, lambda: repositorios.orden_de(motor, pago_id))
         try:
-            hallados = []
-            if datos.pago_externo_id:
-                uno = await cobro.consultar(datos.pago_externo_id)
-                if uno and str(uno.get("external_reference")) == str(pago_id):
-                    hallados = [uno]
-            if not aprobado and not any(i.get("status") == "approved" for i in hallados):
-                intentos = await cobro.buscar(str(pago_id))
-                # Todos los aprobados, del más antiguo al más reciente: cada uno se acredita.
-                hallados = ([i for i in intentos if i.get("status") == "approved"][::-1]
-                            or intentos[:1] or hallados)
+            orden = await cobro.consultar(orden_id)
         except ErrorPasarela as error:
             registro.warning("No se pudo verificar el pago: %s", error)
-            if aprobado:
+            if pago["estado"] == "APROBADO":
                 return pago
             raise HTTPException(503, PASARELA_NO_DISPONIBLE) from None
-        for hallado in hallados:
-            await confirmar(solicitud, pago_id, hallado)
-        return await run_in_threadpool(con_base, lambda: repositorios.buscar_pago(
-            motor, pago_id, config.minutos_enlace, datos.pago_externo_id))
+        if orden and orden["referencia"] == str(pago_id):
+            for intento in orden["pagos"]:
+                await confirmar(solicitud, pago_id, intento)
+        return await leer()
 
     @app.post("/pagos/aviso", tags=["Pagos"])
     async def aviso_de_pago(solicitud: Request):
@@ -259,18 +248,19 @@ def crear_app(config: Configuracion | None = None,
         if not cobro.firma_valida(solicitud.headers.get("x-signature", ""),
                                   solicitud.headers.get("x-request-id", ""), data_id):
             raise HTTPException(401, "Aviso no válido.")
-        if solicitud.query_params.get("type", "payment") != "payment":
+        if solicitud.query_params.get("type", "order") != "order":
             return {"recibido": True}
         try:
-            hallado = await cobro.consultar(data_id)
+            orden = await cobro.consultar(data_id)
         except ErrorPasarela as error:
-            registro.warning("No se pudo consultar el pago avisado: %s", error)
+            registro.warning("No se pudo consultar la orden avisada: %s", error)
             raise HTTPException(503, PASARELA_NO_DISPONIBLE) from None
         try:
-            pago_id = uuid.UUID(str((hallado or {}).get("external_reference")))
+            pago_id = uuid.UUID(orden["referencia"] if orden else "")
         except ValueError:
             return {"recibido": True}
-        await confirmar(solicitud, pago_id, hallado)
+        for intento in orden["pagos"]:
+            await confirmar(solicitud, pago_id, intento)
         return {"recibido": True}
 
     @app.get("/interno/plan", tags=["Interno"])

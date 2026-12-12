@@ -183,16 +183,22 @@ def listar_pagos(motor: Engine, minutos_enlace: int, limite: int = 20) -> list[d
     return [_pago(fila, minutos_enlace) for fila in filas]
 
 
-def buscar_pago(motor: Engine, pago_id: uuid.UUID, minutos_enlace: int,
-                pago_externo_id: str | None = None) -> dict | None:
-    """Un cobro por su referencia. Si se pagó dos veces, el número de pago elige el registro."""
+def orden_de(motor: Engine, pago_id: uuid.UUID) -> str:
+    """Identificador que la pasarela dio al cobro (columna «preferencia_id»)."""
+    with motor.connect() as conexion:
+        return conexion.scalar(
+            select(pagos.c.preferencia_id).where(pagos.c.id == pago_id)) or ""
+
+
+def buscar_pago(motor: Engine, pago_id: uuid.UUID, minutos_enlace: int) -> dict | None:
+    """Un cobro por su referencia. Si se pagó dos veces, el que deja el plan más lejos."""
     with motor.connect() as conexion:
         fila = conexion.execute(
             _consulta_pagos().where(pagos.c.id == pago_id)).mappings().first()
-        if fila and pago_externo_id:
+        if fila and fila["estado"] == "APROBADO":
             fila = conexion.execute(_consulta_pagos().where(
-                pagos.c.preferencia_id == fila["preferencia_id"],
-                pagos.c.pago_externo_id == pago_externo_id)).mappings().first() or fila
+                pagos.c.preferencia_id == fila["preferencia_id"], pagos.c.estado == "APROBADO")
+                .order_by(pagos.c.vence_el.desc()).limit(1)).mappings().first()
     return _pago(fila, minutos_enlace) if fila else None
 
 
