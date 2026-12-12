@@ -14,6 +14,19 @@ class Configuracion:
     identidad_url: str
     eventos_token: str
     auditoria_url: str = ""
+    # Pagos de planes. Apagados, el servicio se comporta como antes (cambio sin cobro).
+    pagos_activos: bool = False
+    mp_token: str = ""
+    mp_secreto: str = ""
+    url_publica: str = ""
+    mp_api: str = "https://api.mercadopago.com"
+
+
+API_MERCADO_PAGO = "https://api.mercadopago.com"
+
+
+def es_local(url: str) -> bool:
+    return urlsplit(url).hostname in {"127.0.0.1", "localhost"}
 
 
 def _origen(valor: str, nombre: str) -> str:
@@ -34,4 +47,25 @@ def configurar() -> Configuracion:
     identidad = _origen(os.getenv("IDENTIDAD_URL", "http://127.0.0.1:8006"), "IDENTIDAD_URL")
     auditoria = os.getenv("AUDITORIA_URL", "").strip()
     return Configuracion(url, identidad, os.getenv("EVENTOS_TOKEN", ""),
-                         _origen(auditoria, "AUDITORIA_URL") if auditoria else "")
+                         _origen(auditoria, "AUDITORIA_URL") if auditoria else "",
+                         **_configurar_pagos())
+
+
+def _configurar_pagos() -> dict:
+    if os.getenv("PAGOS_ACTIVOS", "").strip().lower() != "true":
+        return {}
+    token = os.getenv("MP_ACCESS_TOKEN", "").strip()
+    if not token:
+        raise ValueError("Falta MP_ACCESS_TOKEN para activar los pagos.")
+    publica = _origen(os.getenv("PUBLIC_FRONTEND_URL", ""), "PUBLIC_FRONTEND_URL")
+    if not publica.startswith("https://") and not es_local(publica):
+        raise ValueError("PUBLIC_FRONTEND_URL debe usar HTTPS para activar los pagos.")
+    secreto = os.getenv("MP_WEBHOOK_SECRET", "").strip()
+    if not secreto and not es_local(publica):
+        raise ValueError("Falta MP_WEBHOOK_SECRET para activar los pagos.")
+    api = _origen(os.getenv("MP_API_URL", "").strip() or API_MERCADO_PAGO, "MP_API_URL")
+    # El token solo viaja a Mercado Pago o a un simulador en el mismo equipo.
+    if api != API_MERCADO_PAGO and not (es_local(api) and es_local(publica)):
+        raise ValueError("MP_API_URL solo admite la API de Mercado Pago o un simulador local.")
+    return {"pagos_activos": True, "mp_token": token, "mp_secreto": secreto,
+            "url_publica": publica, "mp_api": api}

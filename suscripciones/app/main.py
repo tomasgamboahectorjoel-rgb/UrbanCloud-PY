@@ -1,9 +1,10 @@
-"""API de planes y suscripción, y consulta interna para el resto de servicios."""
+"""API de planes, suscripción y pagos, y consulta interna para el resto de servicios."""
 
 import hmac
 import logging
 import uuid
 from contextlib import asynccontextmanager
+from typing import Literal
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -15,14 +16,26 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from .configuracion import Configuracion, configurar
+from .pasarela import ErrorPasarela, MercadoPago
 from . import repositorios
 
 registro = logging.getLogger(__name__)
 SERVICIO_NO_DISPONIBLE = "El servidor no está disponible."
+PASARELA_NO_DISPONIBLE = "La pasarela de pagos no responde. Inténtalo en unos minutos."
+PAGOS_APAGADOS = "Los pagos no están habilitados."
 
 
 class CambioPlan(BaseModel):
     plan: str = Field(min_length=1, max_length=30)
+
+
+class NuevoPago(BaseModel):
+    plan: str = Field(min_length=1, max_length=30)
+    periodo: Literal["mensual", "anual"]
+
+
+class Verificacion(BaseModel):
+    pago_externo_id: str | None = Field(default=None, pattern=r"^[0-9]{1,30}$")
 
 
 class Uso(BaseModel):
@@ -99,17 +112,18 @@ def crear_app(config: Configuracion | None = None,
         if not hmac.compare_digest(token, config.eventos_token):
             raise HTTPException(403, "No tienes permiso para realizar esta acción.")
 
-    async def avisar_auditoria(solicitud: Request, actor: int, anterior: dict, nuevo: dict) -> None:
+    async def avisar_auditoria(solicitud: Request, actor: int, accion: str,
+                               anteriores: dict, nuevos: dict) -> None:
         """Registra el cambio de plan en Auditoría; si falla, el cambio ya hecho se conserva."""
         if not config.auditoria_url or not config.eventos_token:
             return
         evento = {
             "id_evento": str(uuid.uuid4()), "tipo": "auditoria.registrada", "version": 1,
             "carga": {
-                "usuario_id": actor, "incidencia_id": None, "accion": "cambiar_plan",
+                "usuario_id": actor, "incidencia_id": None, "accion": accion,
                 "entidad": "suscripcion", "entidad_id": "1",
-                "valores_anteriores": {"plan": anterior["plan"]["codigo"]},
-                "valores_nuevos": {"plan": nuevo["plan"]["codigo"]},
+                "valores_anteriores": anteriores,
+                "valores_nuevos": nuevos,
             },
         }
         try:
@@ -129,6 +143,18 @@ def crear_app(config: Configuracion | None = None,
             registro.exception("Error de base de datos en suscripciones.")
             raise HTTPException(503, SERVICIO_NO_DISPONIBLE) from None
 
+    def pasarela(solicitud: Request) -> MercadoPago:
+        if not config.pagos_activos:
+            raise HTTPException(409, PAGOS_APAGADOS)
+        return MercadoPago(solicitud.app.state.cliente, config)
+
+    async def confirmar(solicitud: Request, pago_id: uuid.UUID, datos: dict) -> None:
+        activacion = await run_in_threadpool(con_base, lambda: repositorios.confirmar_pago(
+            solicitud.app.state.motor, pago_id, datos))
+        if activacion:
+            await avisar_auditoria(solicitud, activacion["usuario_id"], "pago_aprobado",
+                                   activacion["anterior"], activacion["nuevo"])
+
     @app.get("/health", tags=["Operación"])
     def salud():
         return {"estado": "ok", "componente": "suscripciones", "base_verificada": False}
@@ -140,7 +166,8 @@ def crear_app(config: Configuracion | None = None,
 
     @app.get("/suscripcion", tags=["Suscripción"])
     def ver_suscripcion(solicitud: Request, _admin: dict = Depends(exigir_administrador)):
-        return con_base(lambda: repositorios.suscripcion_actual(solicitud.app.state.motor))
+        actual = con_base(lambda: repositorios.suscripcion_actual(solicitud.app.state.motor))
+        return {**actual, "pagos_activos": config.pagos_activos}
 
     @app.get("/suscripcion/funciones", tags=["Suscripción"])
     def ver_funciones(solicitud: Request, _usuario: dict = Depends(sesion)):
@@ -154,10 +181,87 @@ def crear_app(config: Configuracion | None = None,
                       admin: dict = Depends(exigir_administrador)):
         # La escritura es síncrona: va a un hilo para no bloquear el bucle de eventos.
         anterior, nuevo = await run_in_threadpool(con_base, lambda: repositorios.cambiar_plan(
-            solicitud.app.state.motor, int(admin["id"]), datos.plan))
-        await avisar_auditoria(solicitud, int(admin["id"]), anterior, nuevo)
-        return {"mensaje": "Plan actualizado. El pago es simulado: no se realizó ningún cobro.",
-                **nuevo}
+            solicitud.app.state.motor, int(admin["id"]), datos.plan,
+            exigir_gratuito=config.pagos_activos))
+        await avisar_auditoria(solicitud, int(admin["id"]), "cambiar_plan",
+                               {"plan": anterior["plan"]["codigo"]},
+                               {"plan": nuevo["plan"]["codigo"]})
+        mensaje = ("Plan actualizado." if config.pagos_activos else
+                   "Plan actualizado. El pago es simulado: no se realizó ningún cobro.")
+        return {"mensaje": mensaje, **nuevo, "pagos_activos": config.pagos_activos}
+
+    @app.post("/suscripcion/pagos", tags=["Pagos"], status_code=201)
+    async def iniciar_pago(solicitud: Request, datos: NuevoPago,
+                           admin: dict = Depends(exigir_administrador)):
+        cobro = pasarela(solicitud)
+        motor = solicitud.app.state.motor
+        cotizacion = await run_in_threadpool(con_base, lambda: repositorios.cotizar(
+            motor, datos.plan, datos.periodo))
+        pago_id = uuid.uuid4()
+        try:
+            preferencia, destino = await cobro.crear_cobro(
+                str(pago_id), f"UrbanCloud AI - Plan {cotizacion['nombre']} ({datos.periodo})",
+                cotizacion["monto"], cotizacion["moneda"])
+        except ErrorPasarela as error:
+            registro.warning("No se pudo crear el cobro: %s", error)
+            raise HTTPException(503, PASARELA_NO_DISPONIBLE) from None
+        # Se guarda antes de entregar la dirección: nadie puede pagar un cobro sin registro.
+        await run_in_threadpool(con_base, lambda: repositorios.guardar_pago(
+            motor, pago_id, int(admin["id"]), cotizacion, preferencia))
+        return {"id": str(pago_id), "url": destino}
+
+    @app.get("/suscripcion/pagos", tags=["Pagos"])
+    def ver_pagos(solicitud: Request, _admin: dict = Depends(exigir_administrador)):
+        return {"pagos": con_base(lambda: repositorios.listar_pagos(solicitud.app.state.motor))}
+
+    @app.post("/suscripcion/pagos/{pago_id}/verificar", tags=["Pagos"])
+    async def verificar_pago(solicitud: Request, pago_id: uuid.UUID, datos: Verificacion,
+                             _admin: dict = Depends(exigir_administrador)):
+        """Pregunta a la pasarela por el pago: no depende de que llegue su aviso."""
+        cobro = pasarela(solicitud)
+        motor = solicitud.app.state.motor
+        pago = await run_in_threadpool(con_base, lambda: repositorios.buscar_pago(motor, pago_id))
+        if pago is None:
+            raise HTTPException(404, "No encontramos lo que buscas.")
+        if pago["estado"] != "APROBADO":
+            try:
+                hallado = None
+                if datos.pago_externo_id:
+                    hallado = await cobro.consultar(datos.pago_externo_id)
+                if not hallado or str(hallado.get("external_reference")) != str(pago_id):
+                    intentos = await cobro.buscar(str(pago_id))
+                    hallado = next((i for i in intentos if i.get("status") == "approved"),
+                                   intentos[0] if intentos else None)
+            except ErrorPasarela as error:
+                registro.warning("No se pudo verificar el pago: %s", error)
+                raise HTTPException(503, PASARELA_NO_DISPONIBLE) from None
+            if hallado:
+                await confirmar(solicitud, pago_id, hallado)
+                pago = await run_in_threadpool(
+                    con_base, lambda: repositorios.buscar_pago(motor, pago_id))
+        return pago
+
+    @app.post("/pagos/aviso", tags=["Pagos"])
+    async def aviso_de_pago(solicitud: Request):
+        """Aviso (webhook) de la pasarela. Solo dispara la consulta: su contenido no se cree."""
+        cobro = pasarela(solicitud)
+        data_id = solicitud.query_params.get("data.id", "")
+        if not cobro.firma_valida(solicitud.headers.get("x-signature", ""),
+                                  solicitud.headers.get("x-request-id", ""), data_id):
+            raise HTTPException(401, "Aviso no válido.")
+        if solicitud.query_params.get("type", "payment") != "payment":
+            return {"recibido": True}
+        try:
+            hallado = await cobro.consultar(data_id)
+        except ErrorPasarela as error:
+            registro.warning("No se pudo consultar el pago avisado: %s", error)
+            raise HTTPException(503, PASARELA_NO_DISPONIBLE) from None
+        try:
+            pago_id = uuid.UUID(str((hallado or {}).get("external_reference")))
+        except ValueError:
+            return {"recibido": True}
+        await confirmar(solicitud, pago_id, hallado)
+        return {"recibido": True}
 
     @app.get("/interno/plan", tags=["Interno"])
     def plan_interno(solicitud: Request):
