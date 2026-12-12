@@ -51,6 +51,10 @@ def cliente():
     ("GET", "/suscripcion", "suscripciones"),
     ("GET", "/suscripcion/funciones", "suscripciones"),
     ("PATCH", "/suscripcion", "suscripciones"),
+    ("GET", "/suscripcion/pagos", "suscripciones"),
+    ("POST", "/suscripcion/pagos", "suscripciones"),
+    ("POST", "/suscripcion/pagos/00000000-0000-0000-0000-000000000001/verificar", "suscripciones"),
+    ("POST", "/pagos/aviso", "suscripciones"),
     ("GET", "/dashboard", "identidad"),
     ("POST", "/login", "identidad"),
     ("GET", "/incidencias", "incidencias"),
@@ -71,7 +75,8 @@ def test_enrutamiento_sin_monolito(cliente, metodo, ruta, origen):
 
 @pytest.mark.parametrize(("metodo", "ruta"), [
     ("GET", "/interno/plan"), ("POST", "/interno/uso"), ("POST", "/suscripcion"),
-    ("DELETE", "/suscripcion"),
+    ("DELETE", "/suscripcion"), ("GET", "/pagos/aviso"), ("DELETE", "/suscripcion/pagos"),
+    ("POST", "/suscripcion/pagos/otro/verificar"),
 ])
 def test_rutas_internas_de_suscripciones_no_se_exponen(cliente, metodo, ruta):
     assert cliente.request(metodo, ruta).status_code == 404
@@ -80,3 +85,20 @@ def test_rutas_internas_de_suscripciones_no_se_exponen(cliente, metodo, ruta):
 def test_ruta_desconocida_devuelve_404(cliente):
     respuesta = cliente.get("/ruta-desconocida")
     assert respuesta.status_code == 404
+
+
+def test_el_aviso_de_pago_conserva_firma_y_consulta():
+    """La firma se calcula con data.id y x-request-id: el gateway no puede tocarlos."""
+    destinos = FastAPI()
+
+    @destinos.post("/pagos/aviso")
+    async def eco(solicitud: Request):
+        return {"data_id": solicitud.query_params.get("data.id"),
+                "firma": solicitud.headers.get("x-signature"),
+                "pedido": solicitud.headers.get("x-request-id")}
+
+    config = Configuracion(1, 1, suscripciones_url="http://suscripciones:8009")
+    with TestClient(crear_app(config, httpx.ASGITransport(app=destinos))) as sesion:
+        respuesta = sesion.post("/pagos/aviso?data.id=123&type=payment",
+                                headers={"x-signature": "ts=1,v1=abc", "x-request-id": "p-1"})
+    assert respuesta.json() == {"data_id": "123", "firma": "ts=1,v1=abc", "pedido": "p-1"}

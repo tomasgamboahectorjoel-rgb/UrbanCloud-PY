@@ -118,6 +118,10 @@ services:
       IDENTIDAD_URL: http://identidad:8006
       AUDITORIA_URL: http://auditoria:8004
       EVENTOS_TOKEN: ${EVENTOS_TOKEN:-}
+      PAGOS_ACTIVOS: ${PAGOS_ACTIVOS:-false}
+      MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
+      MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
+      PUBLIC_FRONTEND_URL: ${PUBLIC_FRONTEND_URL:-}
     depends_on:
       identidad:
         condition: service_healthy

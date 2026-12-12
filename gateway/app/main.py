@@ -84,9 +84,14 @@ def crear_app(configuracion: Configuracion | None = None,
         )
         usar_suscripciones = (
             (solicitud.method == "GET" and ruta in {
-                "/planes", "/suscripcion", "/suscripcion/funciones",
+                "/planes", "/suscripcion", "/suscripcion/funciones", "/suscripcion/pagos",
             })
             or (solicitud.method == "PATCH" and ruta == "/suscripcion")
+            # Pagos: iniciar, verificar y el aviso que envía la pasarela (lo valida Suscripciones).
+            or (solicitud.method == "POST" and ruta in {"/suscripcion/pagos", "/pagos/aviso"})
+            or (solicitud.method == "POST" and re.fullmatch(
+                r"/suscripcion/pagos/[0-9a-fA-F-]{36}/verificar", ruta
+            ) is not None)
         )
         usar_exportacion = (
             solicitud.method == "GET"
