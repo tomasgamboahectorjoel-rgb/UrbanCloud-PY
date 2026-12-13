@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, Check, ChevronDown, Download, Lock, X } from 'lucide-react';
 import { Constancia } from '../componentes/Constancia';
@@ -288,7 +288,12 @@ function filasDeConstancia(pago) {
 
 function HistorialPagos({ alVerificar, ocupado }) {
   const { datos, cargando, error, recargar } = usarDatos(servicioDatos.pagos, []);
-  const [detalle, establecerDetalle] = useState(null);
+  const [abierto, establecerAbierto] = useState(null);
+  const [vistos, establecerVistos] = useState([]); // quedan montados para poder plegarse con suavidad
+  const alternar = (id) => {
+    establecerAbierto(abierto === id ? null : id);
+    if (!vistos.includes(id)) establecerVistos([...vistos, id]);
+  };
   return <section className="historial-pagos" aria-labelledby="titulo-historial">
     <h2 id="titulo-historial">Historial de pagos</h2>
     <Estado cargando={cargando} error={error} alReintentar={recargar}>
@@ -297,19 +302,25 @@ function HistorialPagos({ alVerificar, ocupado }) {
         <tbody>{datos.pagos.map((pago) => {
           const [etiqueta, tono] = pago.enlace_vencido ? ['Vencido', 'azul']
             : ESTADOS_PAGO[pago.estado] || [pago.estado, 'azul'];
-          return <tr key={pago.id}>
+          const desplegado = abierto === pago.id;
+          return <Fragment key={pago.id}><tr>
             <td>{fecha(pago.fecha)}</td><td>{pago.nombre}</td><td>{NOMBRE_PERIODO[pago.periodo]}</td>
             <td>{soles(pago.monto)}</td><td><span className={`insignia insignia-${tono}`}>{etiqueta}</span></td>
             <td>{pago.estado === 'APROBADO'
-              ? <button type="button" className="enlace-tabla" onClick={() => establecerDetalle(pago)}>Ver detalles</button>
+              ? <button type="button" className="enlace-tabla boton-detalle" aria-expanded={desplegado}
+                aria-controls={vistos.includes(pago.id) ? `constancia-${pago.id}` : undefined}
+                onClick={() => alternar(pago.id)}>{desplegado ? 'Ocultar detalles' : 'Ver detalles'}
+                <ChevronDown size={14} aria-hidden="true" /></button>
               : <button type="button" className="enlace-tabla" disabled={ocupado}
                 onClick={() => alVerificar(pago.id)}>Verificar</button>}</td>
-          </tr>;
+          </tr>
+          {vistos.includes(pago.id) && <tr className="fila-constancia"><td colSpan={6}>
+            <Constancia id={`constancia-${pago.id}`} abierta={desplegado} monto={soles(pago.monto)}
+              filas={filasDeConstancia(pago)} /></td></tr>}
+          </Fragment>;
         })}</tbody></table></div>
         : <div className="estado-panel">Todavía no hay pagos.</div>}
     </Estado>
-    {detalle && <Constancia monto={soles(detalle.monto)} filas={filasDeConstancia(detalle)}
-      alCerrar={() => establecerDetalle(null)} />}
   </section>;
 }
 

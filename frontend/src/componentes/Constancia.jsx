@@ -1,51 +1,31 @@
-import { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { Printer, X } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { LogoMarca } from './LogoMarca';
 
 /**
- * Constancia de un pago aprobado, en una ventana sobre el historial. No es un comprobante
- * tributario. Va fuera de #root para poder imprimirla (o guardarla como PDF) ella sola.
+ * Constancia de un pago aprobado, desplegada dentro del historial. No es un comprobante
+ * tributario. Al imprimir con ella abierta sale solo la constancia.
  */
-export function Constancia({ monto, filas, alCerrar }) {
-  const cerrar = useRef(null);
-  const salir = useRef(alCerrar);
-  salir.current = alCerrar;
-
-  useEffect(() => {
-    const origen = document.activeElement;
-    const fondo = document.getElementById('root');
-    fondo?.setAttribute('inert', '');
-    document.body.style.overflow = 'hidden';
-    cerrar.current?.focus();
-    const alTeclear = (evento) => { if (evento.key === 'Escape') salir.current(); };
-    document.addEventListener('keydown', alTeclear);
-    return () => {
-      document.removeEventListener('keydown', alTeclear);
-      document.body.style.overflow = '';
-      fondo?.removeAttribute('inert');
-      origen?.focus?.();
-    };
-  }, []);
-
-  return createPortal(
-    <div className="modal-fondo constancia-fondo"
-      onMouseDown={(evento) => { if (evento.target === evento.currentTarget) alCerrar(); }}>
-      <section className="tarjeta modal-constancia" role="dialog" aria-modal="true" aria-labelledby="titulo-constancia">
-        <header>
+export function Constancia({ id, abierta, monto, filas }) {
+  return <div id={id} className={`constancia${abierta ? ' abierta' : ''}`}
+    role="region" aria-label="Constancia de pago" aria-hidden={!abierta}>
+    <div className="constancia-recorte">
+      <div className="constancia-hoja">
+        <div className="constancia-resumen">
           <LogoMarca />
-          <div><h2 id="titulo-constancia">Constancia de pago</h2><span>UrbanCloud AI</span></div>
-          <button type="button" className="constancia-cerrar" aria-label="Cerrar" ref={cerrar} onClick={alCerrar}>
-            <X size={18} aria-hidden="true" /></button>
-        </header>
-        <div className="constancia-monto">
-          <strong>{monto}</strong><span className="insignia insignia-verde">Pago aprobado</span></div>
-        <dl>{filas.map(([nombre, valor]) => <div key={nombre}><dt>{nombre}</dt><dd>{valor}</dd></div>)}</dl>
-        <p className="constancia-nota">Documento informativo: no reemplaza a la boleta ni a la factura.</p>
-        <div className="constancia-acciones">
-          <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-            <Printer size={16} aria-hidden="true" />Imprimir o guardar PDF</button>
+          <h3>Constancia de pago</h3>
+          <span>UrbanCloud AI</span>
+          <strong>{monto}</strong>
+          <span className="insignia insignia-verde">Pago aprobado</span>
         </div>
-      </section>
-    </div>, document.body);
+        <div className="constancia-datos">
+          <dl>{filas.map(([nombre, valor]) => <div key={nombre}><dt>{nombre}</dt><dd>{valor}</dd></div>)}</dl>
+          <footer>
+            <small>Documento informativo: no reemplaza a la boleta ni a la factura.</small>
+            <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
+              <Printer size={16} aria-hidden="true" />Imprimir o guardar PDF</button>
+          </footer>
+        </div>
+      </div>
+    </div>
+  </div>;
 }

@@ -325,22 +325,22 @@ const PAGADO = { id: 'a1b2c3d4-0000-4000-8000-000000000000', plan: 'municipal', 
   periodo: 'mensual', monto: 199, estado: 'APROBADO', fecha: '2026-12-12T15:30:00Z',
   vence_en: '2027-01-11T15:31:00Z', operacion: 'PAY01EJEMPLO' };
 
-it('un pago aprobado abre su constancia sobre el historial y se puede imprimir y cerrar', async () => {
+it('un pago aprobado despliega su constancia dentro del historial y se puede imprimir y plegar', async () => {
   const imprimir = vi.spyOn(window, 'print').mockImplementation(() => {});
   servicios.pagos.mockResolvedValue({ pagos: [PAGADO] });
   abrir();
-  const boton = await screen.findByRole('button', { name: 'Ver detalles' });
-  boton.focus();
-  fireEvent.click(boton);
-  const ventana = screen.getByRole('dialog', { name: 'Constancia de pago' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver detalles' }));
+  const hoja = screen.getByRole('region', { name: 'Constancia de pago' });
   ['S/ 199', 'UC-A1B2C3D4', 'Municipal', 'Mensual', '11 de enero de 2027', 'PAY01EJEMPLO',
     'Documento informativo: no reemplaza a la boleta ni a la factura.']
-    .forEach((texto) => expect(ventana.textContent).toContain(texto));
+    .forEach((texto) => expect(hoja.textContent).toContain(texto));
+  expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Imprimir o guardar PDF' }));
   expect(imprimir).toHaveBeenCalledTimes(1);
-  fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(document.activeElement).toBe(boton);
+  const plegar = screen.getByRole('button', { name: 'Ocultar detalles' });
+  expect(plegar.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(plegar);
+  expect(screen.queryByRole('region', { name: 'Constancia de pago' })).toBeNull();
   imprimir.mockRestore();
 });
 
