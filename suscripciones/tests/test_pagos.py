@@ -199,6 +199,7 @@ def test_pago_aprobado_activa_el_plan_una_sola_vez(entorno):
     assert falsa.auditoria[0]["valores_nuevos"]["monto"] == 199
     listado = cliente.get("/suscripcion/pagos").json()["pagos"]
     assert listado[0]["nombre"] == "Municipal" and listado[0]["estado"] == "APROBADO"
+    assert listado[0]["operacion"]  # sale en la constancia del pago
 
 
 def test_verificar_consulta_la_orden_guardada(entorno):

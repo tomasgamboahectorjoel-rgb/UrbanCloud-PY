@@ -176,6 +176,7 @@ def _pago(fila, minutos_enlace: int) -> dict:
         "periodo": fila["periodo"], "monto": float(fila["monto"]),
         "moneda": fila["moneda"].strip(), "estado": fila["estado"],
         "fecha": _iso(fila["created_at"]), "vence_en": _iso(fila["vence_el"]),
+        "operacion": fila["pago_externo_id"] if fila["estado"] == "APROBADO" else None,
     }
 
 

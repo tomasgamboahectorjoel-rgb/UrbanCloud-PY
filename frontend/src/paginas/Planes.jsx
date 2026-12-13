@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, Check, ChevronDown, Download, Lock, X } from 'lucide-react';
+import { Constancia } from '../componentes/Constancia';
 import { Aviso, Encabezado, Estado, TarjetasResumen } from '../componentes/Estado';
 import { usarDatos } from '../hooks/usarDatos';
 import { servicioDatos } from '../servicios/servicioDatos';
@@ -271,8 +272,23 @@ const avisoDeRevision = (pago) => `Tienes un pago de ${soles(pago.monto)} (plan 
 const avisoDeHallazgo = (pago) => `Confirmamos un pago que no se había registrado: el plan ${
   pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.`;
 
+const momento = (valor) => new Date(valor).toLocaleString('es-PE',
+  { timeZone: 'America/Lima', dateStyle: 'long', timeStyle: 'short' });
+
+function filasDeConstancia(pago) {
+  return [
+    ['N.º de constancia', `UC-${pago.id.slice(0, 8).toUpperCase()}`],
+    ['Fecha de compra', momento(pago.fecha)],
+    ['Plan', pago.nombre],
+    ['Periodo', NOMBRE_PERIODO[pago.periodo]],
+    pago.vence_en && ['Activo hasta', fecha(pago.vence_en, 'long')],
+    pago.operacion && ['N.º de operación', pago.operacion],
+  ].filter(Boolean);
+}
+
 function HistorialPagos({ alVerificar, ocupado }) {
   const { datos, cargando, error, recargar } = usarDatos(servicioDatos.pagos, []);
+  const [detalle, establecerDetalle] = useState(null);
   return <section className="historial-pagos" aria-labelledby="titulo-historial">
     <h2 id="titulo-historial">Historial de pagos</h2>
     <Estado cargando={cargando} error={error} alReintentar={recargar}>
@@ -284,12 +300,16 @@ function HistorialPagos({ alVerificar, ocupado }) {
           return <tr key={pago.id}>
             <td>{fecha(pago.fecha)}</td><td>{pago.nombre}</td><td>{NOMBRE_PERIODO[pago.periodo]}</td>
             <td>{soles(pago.monto)}</td><td><span className={`insignia insignia-${tono}`}>{etiqueta}</span></td>
-            <td>{pago.estado !== 'APROBADO' && <button type="button" className="enlace-tabla" disabled={ocupado}
-              onClick={() => alVerificar(pago.id)}>Verificar</button>}</td>
+            <td>{pago.estado === 'APROBADO'
+              ? <button type="button" className="enlace-tabla" onClick={() => establecerDetalle(pago)}>Ver detalles</button>
+              : <button type="button" className="enlace-tabla" disabled={ocupado}
+                onClick={() => alVerificar(pago.id)}>Verificar</button>}</td>
           </tr>;
         })}</tbody></table></div>
         : <div className="estado-panel">Todavía no hay pagos.</div>}
     </Estado>
+    {detalle && <Constancia monto={soles(detalle.monto)} filas={filasDeConstancia(detalle)}
+      alCerrar={() => establecerDetalle(null)} />}
   </section>;
 }
 

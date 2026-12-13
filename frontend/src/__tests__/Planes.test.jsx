@@ -320,3 +320,33 @@ it('un intento abandonado no se anuncia como pago en revisión', async () => {
   await waitFor(() => expect(servicios.verificarPago).toHaveBeenCalledWith('a1'));
   expect(screen.queryByText(/en revisión/)).toBeNull();
 });
+
+const PAGADO = { id: 'a1b2c3d4-0000-4000-8000-000000000000', plan: 'municipal', nombre: 'Municipal',
+  periodo: 'mensual', monto: 199, estado: 'APROBADO', fecha: '2026-12-12T15:30:00Z',
+  vence_en: '2027-01-11T15:31:00Z', operacion: 'PAY01EJEMPLO' };
+
+it('un pago aprobado abre su constancia sobre el historial y se puede imprimir y cerrar', async () => {
+  const imprimir = vi.spyOn(window, 'print').mockImplementation(() => {});
+  servicios.pagos.mockResolvedValue({ pagos: [PAGADO] });
+  abrir();
+  const boton = await screen.findByRole('button', { name: 'Ver detalles' });
+  boton.focus();
+  fireEvent.click(boton);
+  const ventana = screen.getByRole('dialog', { name: 'Constancia de pago' });
+  ['S/ 199', 'UC-A1B2C3D4', 'Municipal', 'Mensual', '11 de enero de 2027', 'PAY01EJEMPLO',
+    'Documento informativo: no reemplaza a la boleta ni a la factura.']
+    .forEach((texto) => expect(ventana.textContent).toContain(texto));
+  fireEvent.click(screen.getByRole('button', { name: 'Imprimir o guardar PDF' }));
+  expect(imprimir).toHaveBeenCalledTimes(1);
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(boton);
+  imprimir.mockRestore();
+});
+
+it('un pago sin aprobar no ofrece constancia', async () => {
+  servicios.pagos.mockResolvedValue({ pagos: [{ ...PAGADO, estado: 'RECHAZADO', operacion: null }] });
+  abrir();
+  await screen.findByRole('button', { name: 'Verificar' });
+  expect(screen.queryByRole('button', { name: 'Ver detalles' })).toBeNull();
+});
