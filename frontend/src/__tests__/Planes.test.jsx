@@ -342,6 +342,7 @@ it('desde el historial se entra a la constancia, se imprime y se vuelve a Mi pla
     'PAY01EJEMPLO', 'Medio de pagoTarjeta de crédito Mastercard', 'Procesado porMercado Pago', 'Documento informativo: no reemplaza a la boleta ni a la factura.']
     .forEach((texto) => expect(hoja.textContent).toContain(texto));
   expect(screen.queryByRole('dialog')).toBeNull();
+  expect(hoja.querySelector('img')).toBeNull(); // el logo ya está en el menú y en la barra
   expect(document.title).toBe('Constancia UC-A1B2C3D4 - UrbanCloud AI');
   fireEvent.click(screen.getByRole('button', { name: 'Imprimir o guardar PDF' }));
   expect(imprimir).toHaveBeenCalledTimes(1);

@@ -47,43 +47,35 @@ function datosDe(pago) {
   };
 }
 
-const Dato = ({ nombre, children, ancho }) => <div className={ancho ? 'ancho' : undefined}>
-  <dt>{nombre}</dt><dd>{children}</dd></div>;
-
-const Detalle = ({ datos }) => <table className="detalle-pago">
-  <thead><tr><th scope="col">Concepto</th><th scope="col">Vigencia</th><th scope="col">Importe</th></tr></thead>
-  <tbody><tr>
-    <td><strong>{datos.plan}</strong><span>Suscripción {datos.periodo.toLowerCase()}</span></td>
-    <td>{datos.vigencia}</td><td>{datos.total}</td>
-  </tr></tbody>
-  <tfoot><tr><th scope="row" colSpan={2}>Total</th><td>{datos.total}</td></tr></tfoot>
-</table>;
+const Dato = ({ nombre, children }) => <div><dt>{nombre}</dt><dd>{children}</dd></div>;
 
 const NOTA = 'Documento informativo: no reemplaza a la boleta ni a la factura.';
 
-/** En pantalla: dos columnas que aprovechan el ancho y se ven sin desplazarse. */
+/**
+ * En pantalla: una sola tarjeta. A la izquierda el resultado y la vigencia; a la derecha los datos,
+ * sin repetir el logo (ya está en el menú y en la barra) ni los mismos datos dos veces.
+ */
 function Vista({ datos }) {
   const Icono = datos.medio?.Icono;
-  return <article className="constancia-pantalla" aria-label={`Constancia ${datos.numero}`}>
+  return <article className="tarjeta constancia-pantalla" aria-label={`Constancia ${datos.numero}`}>
     <section className="constancia-total">
-      <LogoMarca />
-      <span>Total pagado</span>
+      <CircleCheck className="constancia-check" size={60} strokeWidth={1.5} aria-hidden="true" />
+      <h2>Pago aprobado</h2>
       <strong>{datos.total}</strong>
-      <p className="sello-aprobado"><CircleCheck size={16} aria-hidden="true" />Pago aprobado</p>
-      <dl>
-        <Dato nombre="Plan contratado">{datos.plan} · {datos.periodo}</Dato>
-        <Dato nombre="Vigencia">{datos.vigencia}</Dato>
-      </dl>
+      <span>{datos.cuando}</span>
+      <div className="constancia-vigencia">
+        <span>Tu plan queda activo</span><b>{datos.vigencia}</b></div>
     </section>
-    <section className="tarjeta constancia-detalle">
+    <section className="constancia-detalle">
+      <h2>Detalles del pago</h2>
       <dl>
-        <Dato nombre="Fecha y hora">{datos.cuando}</Dato>
+        <Dato nombre="N.º de constancia">{datos.numero}</Dato>
+        <Dato nombre="Plan">{datos.plan} · Suscripción {datos.periodo.toLowerCase()}</Dato>
         {datos.medio && <Dato nombre="Medio de pago">
-          <Icono size={15} aria-hidden="true" />{datos.medio.nombre}</Dato>}
+          <Icono size={16} aria-hidden="true" />{datos.medio.nombre}</Dato>}
         <Dato nombre="Procesado por">{PROVEEDOR}</Dato>
-        {datos.operacion && <Dato nombre="N.º de operación" ancho>{datos.operacion}</Dato>}
+        {datos.operacion && <Dato nombre="N.º de operación">{datos.operacion}</Dato>}
       </dl>
-      <Detalle datos={datos} />
       <p className="constancia-nota">{NOTA}</p>
     </section>
   </article>;
@@ -98,26 +90,26 @@ function HojaImpresa({ datos }) {
       <div className="hoja-titulo"><strong>Constancia de pago</strong><span>N.º {datos.numero}</span></div>
     </div>
     <div className="hoja-cuerpo">
-      <LogoMarca className="hoja-marca-de-agua" />
       <div className="hoja-resumen">
-        <div><p className="sello-aprobado"><CircleCheck size={17} aria-hidden="true" />Pago aprobado</p>
-          <p>UrbanCloud AI deja constancia de que recibió el pago que se detalla a continuación.</p></div>
-        <div className="hoja-total"><span>Total pagado</span><strong>{datos.total}</strong></div>
+        <CircleCheck size={46} strokeWidth={1.6} aria-hidden="true" />
+        <span>Pago aprobado</span>
+        <strong>{datos.total}</strong>
+        <p>UrbanCloud AI deja constancia de que recibió el pago que se detalla a continuación.</p>
       </div>
-      <div className="hoja-bloques">
-        <div><h2>Datos del pago</h2><dl>
-          <Dato nombre="Fecha y hora">{datos.cuando}</Dato>
-          {datos.medio && <Dato nombre="Medio de pago">{datos.medio.nombre}</Dato>}
-          <Dato nombre="Procesado por">{PROVEEDOR}</Dato>
-          {datos.operacion && <Dato nombre="N.º de operación">{datos.operacion}</Dato>}
-        </dl></div>
-        <div><h2>Datos de la suscripción</h2><dl>
-          <Dato nombre="Plan">{datos.plan}</Dato>
-          <Dato nombre="Periodo">{datos.periodo}</Dato>
-          <Dato nombre="Vigencia">{datos.vigencia}</Dato>
-        </dl></div>
-      </div>
-      <Detalle datos={datos} />
+      <div className="hoja-datos"><h2>Datos del pago</h2><dl>
+        <Dato nombre="Fecha y hora">{datos.cuando}</Dato>
+        {datos.medio && <Dato nombre="Medio de pago">{datos.medio.nombre}</Dato>}
+        <Dato nombre="Procesado por">{PROVEEDOR}</Dato>
+        {datos.operacion && <Dato nombre="N.º de operación">{datos.operacion}</Dato>}
+      </dl></div>
+      <table className="hoja-tabla">
+        <thead><tr><th scope="col">Concepto</th><th scope="col">Vigencia</th><th scope="col">Importe</th></tr></thead>
+        <tbody><tr>
+          <td><strong>{datos.plan}</strong><span>Suscripción {datos.periodo.toLowerCase()}</span></td>
+          <td>{datos.vigencia}</td><td>{datos.total}</td>
+        </tr></tbody>
+        <tfoot><tr><th scope="row" colSpan={2}>Total</th><td>{datos.total}</td></tr></tfoot>
+      </table>
     </div>
     <div className="hoja-pie">
       <strong>Gracias por confiar en UrbanCloud AI.</strong>
@@ -148,7 +140,7 @@ export function PaginaConstancia() {
     <div className="barra-constancia">
       <Link className="btn btn-secondary" to="/administrador/plan" state={{ historial: true }}>
         <ArrowLeft size={16} aria-hidden="true" />Volver a Mi plan</Link>
-      <div><h1>Constancia de pago</h1>{nombre && <span>N.º {nombre}</span>}</div>
+      <h1>Constancia de pago</h1>
       {pago && <button type="button" className="btn btn-primary" onClick={() => window.print()}>
         <Printer size={16} aria-hidden="true" />Imprimir o guardar PDF</button>}
     </div>
