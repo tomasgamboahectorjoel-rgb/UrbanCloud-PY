@@ -2216,7 +2216,7 @@ a.enlace-tabla:hover {
 
 .barra-constancia h1 {
   margin: 0 auto 0 0;
-  font-size: 22px;
+  font-size: 20px;
   letter-spacing: -.03em;
 }
 
@@ -2249,19 +2249,19 @@ a.enlace-tabla:hover {
 
 .constancia-total h2 {
   margin: 6px 0 0;
-  font-size: clamp(17px, 1.4vw, 22px);
+  font-size: clamp(15px, calc(1.4vw - 2px), 19px);
   color: #087664;
 }
 
 .constancia-total > strong {
-  font-size: clamp(52px, 4.6vw, 76px);
+  font-size: clamp(49px, calc(4.6vw - 3px), 73px);
   line-height: 1.1;
   letter-spacing: -.045em;
   color: var(--navy);
 }
 
 .constancia-total > span {
-  font-size: clamp(13px, 1vw, 15px);
+  font-size: clamp(11px, calc(1vw - 2px), 13px);
   color: var(--muted);
 }
 
@@ -2283,12 +2283,12 @@ a.enlace-tabla:hover {
 }
 
 .constancia-vigencia span {
-  font-size: 12px;
+  font-size: 10px;
   color: var(--muted);
 }
 
 .constancia-vigencia b {
-  font-size: clamp(14px, 1.2vw, 18px);
+  font-size: clamp(12px, calc(1.2vw - 2px), 16px);
 }
 
 .constancia-detalle {
@@ -2300,7 +2300,7 @@ a.enlace-tabla:hover {
 
 .constancia-detalle h2 {
   margin: 0 0 8px;
-  font-size: clamp(17px, 1.3vw, 20px);
+  font-size: clamp(15px, calc(1.3vw - 2px), 18px);
 }
 
 .constancia-detalle dl {
@@ -2321,7 +2321,7 @@ a.enlace-tabla:hover {
 }
 
 .constancia-detalle dt {
-  font-size: clamp(14px, 1.1vw, 16px);
+  font-size: clamp(12px, calc(1.1vw - 2px), 14px);
   color: var(--muted);
 }
 
@@ -2332,7 +2332,7 @@ a.enlace-tabla:hover {
   gap: 8px;
   min-width: 0;
   margin: 0;
-  font-size: clamp(15px, 1.2vw, 18px);
+  font-size: clamp(13px, calc(1.2vw - 2px), 16px);
   font-weight: 700;
   text-align: right;
   overflow-wrap: anywhere;
@@ -2345,7 +2345,7 @@ a.enlace-tabla:hover {
 
 .constancia-nota {
   margin: 16px 0 0;
-  font-size: 12px;
+  font-size: 10px;
   color: var(--muted);
 }
 
@@ -2371,7 +2371,7 @@ a.enlace-tabla:hover {
   }
 
   .constancia-total > strong {
-    font-size: 44px;
+    font-size: 41px;
   }
 
   .constancia-detalle {
