@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { AuditoriaAdministrador, ConfiguracionAdministrador } from '../paginas/Administrador';
 import { PaginaConstancia } from '../paginas/Constancia';
@@ -325,7 +325,7 @@ it('un intento abandonado no se anuncia como pago en revisión', async () => {
 
 const PAGADO = { id: 'a1b2c3d4-0000-4000-8000-000000000000', plan: 'municipal', nombre: 'Municipal',
   periodo: 'mensual', monto: 199, estado: 'APROBADO', fecha: '2026-12-12T15:30:00Z',
-  vence_en: '2027-01-11T15:31:00Z', operacion: 'PAY01EJEMPLO' };
+  vence_en: '2027-01-11T15:31:00Z', operacion: 'PAY01EJEMPLO', medio: 'credit_card:master' };
 
 const RUTA_CONSTANCIA = `/administrador/plan/constancia/${PAGADO.id}`;
 
@@ -339,7 +339,7 @@ it('desde el historial se entra a la constancia, se imprime y se vuelve a Mi pla
   fireEvent.click(enlace);
   const hoja = await screen.findByRole('article', { name: 'Constancia UC-A1B2C3D4' });
   ['S/ 199.00', 'Pago aprobado', 'Plan Municipal', 'Suscripción mensual', '12/12/2026 al 11/01/2027',
-    'PAY01EJEMPLO', 'Documento informativo: no reemplaza a la boleta ni a la factura.']
+    'PAY01EJEMPLO', 'Medio de pagoTarjeta de crédito Mastercard', 'Procesado porMercado Pago', 'Documento informativo: no reemplaza a la boleta ni a la factura.']
     .forEach((texto) => expect(hoja.textContent).toContain(texto));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.title).toBe('Constancia UC-A1B2C3D4 - UrbanCloud AI');
@@ -349,6 +349,24 @@ it('desde el historial se entra a la constancia, se imprime y se vuelve a Mi pla
   await screen.findByRole('heading', { name: 'Historial de pagos' });
   expect(document.title).toBe('UrbanCloud AI');
   imprimir.mockRestore();
+});
+
+it.each([
+  ['debit_card:yape', 'Medio de pagoYape'],
+  ['debit_card:debvisa', 'Medio de pagoTarjeta de débito Visa'],
+  ['account_money:account_money', 'Medio de pagoSaldo en Mercado Pago'],
+])('la constancia distingue el medio %s del proveedor', async (medio, texto) => {
+  servicios.pagos.mockResolvedValue({ pagos: [{ ...PAGADO, medio }] });
+  abrir(RUTA_CONSTANCIA);
+  const hoja = await screen.findByRole('article');
+  expect(hoja.textContent).toContain(texto);
+  expect(within(hoja).getByText('Mercado Pago')).toBeTruthy();
+});
+
+it('sin medio informado no inventa uno', async () => {
+  servicios.pagos.mockResolvedValue({ pagos: [{ ...PAGADO, medio: null }] });
+  abrir(RUTA_CONSTANCIA);
+  expect((await screen.findByRole('article')).textContent).not.toContain('Medio de pago');
 });
 
 it.each([

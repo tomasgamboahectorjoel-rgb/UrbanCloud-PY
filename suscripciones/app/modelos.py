@@ -64,6 +64,7 @@ pagos = Table(
     Column("preferencia_id", String(120)),
     Column("pago_externo_id", String(40), unique=True),
     Column("detalle", String(80)),
+    Column("medio", String(60)),
     Column("vence_el", DateTime(timezone=True)),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=False),

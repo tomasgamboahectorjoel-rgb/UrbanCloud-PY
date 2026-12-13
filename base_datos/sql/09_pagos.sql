@@ -33,6 +33,7 @@ CREATE TABLE uc_suscripciones.pagos (
     preferencia_id VARCHAR(120),
     pago_externo_id VARCHAR(40) UNIQUE,
     detalle VARCHAR(80),
+    medio VARCHAR(60),
     vence_el TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()

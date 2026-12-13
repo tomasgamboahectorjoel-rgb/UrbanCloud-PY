@@ -116,10 +116,13 @@ class MercadoPago:
         """Un pago de la orden, con los nombres que entiende el resto del servicio."""
         estado = str(pago.get("status"))
         aprobado = estado == "processed"
+        medio = pago.get("payment_method")
         return {
             "id": pago.get("id"),
             "status": "approved" if aprobado else "rejected" if estado in SIN_COBRO else "pending",
             "status_detail": pago.get("status_detail"),
+            # Con qué se pagó, para la constancia: «credit_card:master», «debit_card:yape»…
+            "medio": f"{medio.get('type')}:{medio.get('id')}" if isinstance(medio, dict) else None,
             "external_reference": orden.get("external_reference"),
             "currency_id": orden.get("currency"),
             # En un pago no cobrado «paid_amount» vale cero: se compara lo pedido.

@@ -177,6 +177,7 @@ def _pago(fila, minutos_enlace: int) -> dict:
         "moneda": fila["moneda"].strip(), "estado": fila["estado"],
         "fecha": _iso(fila["created_at"]), "vence_en": _iso(fila["vence_el"]),
         "operacion": fila["pago_externo_id"] if fila["estado"] == "APROBADO" else None,
+        "medio": fila["medio"] if fila["estado"] == "APROBADO" else None,
     }
 
 
@@ -282,7 +283,8 @@ def confirmar_pago(motor: Engine, pago_id: uuid.UUID, datos: dict) -> dict | Non
         instante = ahora()
         cambios = {"estado": estado, "updated_at": instante,
                    "pago_externo_id": externo or None,
-                   "detalle": str(datos.get("status_detail") or "")[:80] or None}
+                   "detalle": str(datos.get("status_detail") or "")[:80] or None,
+                   "medio": str(datos.get("medio") or "")[:60] or None}
         activacion = None
         if estado == "APROBADO":
             actual = conexion.execute(

@@ -50,7 +50,8 @@ class PasarelaFalsa:
         orden["currency"] = moneda
         orden["transactions"]["payments"].append({
             "id": f"PAY{self.pagos:026d}", "status": situacion, "status_detail": situacion,
-            "amount": importe, "paid_amount": importe if estado == "approved" else "0.00"})
+            "amount": importe, "paid_amount": importe if estado == "approved" else "0.00",
+            "payment_method": {"id": "master", "type": "credit_card", "installments": 1}})
         return orden["id"]
 
     def __call__(self, solicitud: httpx.Request) -> httpx.Response:
@@ -199,7 +200,8 @@ def test_pago_aprobado_activa_el_plan_una_sola_vez(entorno):
     assert falsa.auditoria[0]["valores_nuevos"]["monto"] == 199
     listado = cliente.get("/suscripcion/pagos").json()["pagos"]
     assert listado[0]["nombre"] == "Municipal" and listado[0]["estado"] == "APROBADO"
-    assert listado[0]["operacion"]  # sale en la constancia del pago
+    # Salen en la constancia del pago.
+    assert listado[0]["operacion"] and listado[0]["medio"] == "credit_card:master"
 
 
 def test_verificar_consulta_la_orden_guardada(entorno):
