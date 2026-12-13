@@ -2181,12 +2181,18 @@ a.enlace-tabla:hover {
   text-decoration: underline;
 }
 
-/* En pantallas altas el conjunto queda centrado, no pegado arriba con un hueco debajo. */
+/* La constancia aprovecha la pantalla: menos margen alrededor que en las demás vistas. */
+.contenido:has(.vista-constancia) {
+  max-width: none;
+  padding: 24px clamp(16px, 2.4vw, 36px);
+}
+
+/* En pantallas muy altas el conjunto queda centrado, no pegado arriba con un hueco debajo. */
 .vista-constancia {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: calc(100dvh - 180px);
+  min-height: calc(100dvh - 122px);
   animation: entrar-vista .24s ease-out;
 }
 
@@ -2200,8 +2206,8 @@ a.enlace-tabla:hover {
   align-items: center;
   gap: 16px;
   width: 100%;
-  max-width: 1040px;
-  margin: 0 auto 18px;
+  max-width: 1320px;
+  margin: 0 auto 16px;
 }
 
 .barra-constancia .btn {
@@ -2218,9 +2224,9 @@ a.enlace-tabla:hover {
 .constancia-pantalla {
   display: grid;
   grid-template-columns: minmax(280px, 2fr) 3fr;
-  max-width: 1040px;
+  max-width: 1320px;
   width: 100%;
-  min-height: clamp(380px, calc(100dvh - 250px), 560px);
+  min-height: clamp(380px, calc(100dvh - 180px), 780px);
   margin: 0 auto;
   overflow: hidden;
 }
@@ -2243,28 +2249,33 @@ a.enlace-tabla:hover {
 
 .constancia-total h2 {
   margin: 6px 0 0;
-  font-size: 16px;
+  font-size: clamp(17px, 1.4vw, 22px);
   color: #087664;
 }
 
 .constancia-total > strong {
-  font-size: 52px;
+  font-size: clamp(52px, 4.6vw, 76px);
   line-height: 1.1;
   letter-spacing: -.045em;
   color: var(--navy);
 }
 
 .constancia-total > span {
-  font-size: 12.5px;
+  font-size: clamp(13px, 1vw, 15px);
   color: var(--muted);
+}
+
+.constancia-check {
+  width: clamp(60px, 5.4vw, 88px);
+  height: auto;
 }
 
 .constancia-vigencia {
   display: grid;
   gap: 5px;
   width: 100%;
-  max-width: 280px;
-  margin-top: 22px;
+  max-width: 340px;
+  margin-top: 24px;
   padding: 14px 18px;
   border: 1px solid #cfe9e4;
   border-radius: 14px;
@@ -2272,24 +2283,24 @@ a.enlace-tabla:hover {
 }
 
 .constancia-vigencia span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .constancia-vigencia b {
-  font-size: 14px;
+  font-size: clamp(14px, 1.2vw, 18px);
 }
 
 .constancia-detalle {
   display: flex;
   flex-direction: column;
-  padding: 32px 40px 24px;
+  padding: 34px clamp(28px, 3vw, 52px) 24px;
   min-width: 0;
 }
 
 .constancia-detalle h2 {
   margin: 0 0 8px;
-  font-size: 16px;
+  font-size: clamp(17px, 1.3vw, 20px);
 }
 
 .constancia-detalle dl {
@@ -2310,7 +2321,7 @@ a.enlace-tabla:hover {
 }
 
 .constancia-detalle dt {
-  font-size: 13px;
+  font-size: clamp(14px, 1.1vw, 16px);
   color: var(--muted);
 }
 
@@ -2321,7 +2332,7 @@ a.enlace-tabla:hover {
   gap: 8px;
   min-width: 0;
   margin: 0;
-  font-size: 14px;
+  font-size: clamp(15px, 1.2vw, 18px);
   font-weight: 700;
   text-align: right;
   overflow-wrap: anywhere;
@@ -2334,7 +2345,7 @@ a.enlace-tabla:hover {
 
 .constancia-nota {
   margin: 16px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
