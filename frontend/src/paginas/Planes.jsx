@@ -1,7 +1,6 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, Check, ChevronDown, Download, Lock, X } from 'lucide-react';
-import { Constancia } from '../componentes/Constancia';
 import { Aviso, Encabezado, Estado, TarjetasResumen } from '../componentes/Estado';
 import { usarDatos } from '../hooks/usarDatos';
 import { servicioDatos } from '../servicios/servicioDatos';
@@ -272,29 +271,12 @@ const avisoDeRevision = (pago) => `Tienes un pago de ${soles(pago.monto)} (plan 
 const avisoDeHallazgo = (pago) => `Confirmamos un pago que no se había registrado: el plan ${
   pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.`;
 
-const momento = (valor) => new Date(valor).toLocaleString('es-PE',
-  { timeZone: 'America/Lima', dateStyle: 'long', timeStyle: 'short' });
-
-function filasDeConstancia(pago) {
-  return [
-    ['N.º de constancia', `UC-${pago.id.slice(0, 8).toUpperCase()}`],
-    ['Fecha de compra', momento(pago.fecha)],
-    ['Plan', pago.nombre],
-    ['Periodo', NOMBRE_PERIODO[pago.periodo]],
-    pago.vence_en && ['Activo hasta', fecha(pago.vence_en, 'long')],
-    pago.operacion && ['N.º de operación', pago.operacion],
-  ].filter(Boolean);
-}
-
-function HistorialPagos({ alVerificar, ocupado }) {
+function HistorialPagos({ alVerificar, ocupado, alVolver }) {
   const { datos, cargando, error, recargar } = usarDatos(servicioDatos.pagos, []);
-  const [abierto, establecerAbierto] = useState(null);
-  const [vistos, establecerVistos] = useState([]); // quedan montados para poder plegarse con suavidad
-  const alternar = (id) => {
-    establecerAbierto(abierto === id ? null : id);
-    if (!vistos.includes(id)) establecerVistos([...vistos, id]);
-  };
-  return <section className="historial-pagos" aria-labelledby="titulo-historial">
+  const seccion = useRef(null);
+  // Al volver de una constancia se regresa a la altura del historial.
+  useEffect(() => { if (alVolver && datos) seccion.current?.scrollIntoView?.(); }, [alVolver, datos]);
+  return <section className="historial-pagos" aria-labelledby="titulo-historial" ref={seccion}>
     <h2 id="titulo-historial">Historial de pagos</h2>
     <Estado cargando={cargando} error={error} alReintentar={recargar}>
       {datos?.pagos?.length ? <div className="tarjeta tabla-contenedor"><table>
@@ -302,22 +284,14 @@ function HistorialPagos({ alVerificar, ocupado }) {
         <tbody>{datos.pagos.map((pago) => {
           const [etiqueta, tono] = pago.enlace_vencido ? ['Vencido', 'azul']
             : ESTADOS_PAGO[pago.estado] || [pago.estado, 'azul'];
-          const desplegado = abierto === pago.id;
-          return <Fragment key={pago.id}><tr>
+          return <tr key={pago.id}>
             <td>{fecha(pago.fecha)}</td><td>{pago.nombre}</td><td>{NOMBRE_PERIODO[pago.periodo]}</td>
             <td>{soles(pago.monto)}</td><td><span className={`insignia insignia-${tono}`}>{etiqueta}</span></td>
             <td>{pago.estado === 'APROBADO'
-              ? <button type="button" className="enlace-tabla boton-detalle" aria-expanded={desplegado}
-                aria-controls={vistos.includes(pago.id) ? `constancia-${pago.id}` : undefined}
-                onClick={() => alternar(pago.id)}>{desplegado ? 'Ocultar detalles' : 'Ver detalles'}
-                <ChevronDown size={14} aria-hidden="true" /></button>
+              ? <Link className="enlace-tabla" to={`${RUTA_PLAN}/constancia/${pago.id}`}>Ver detalles</Link>
               : <button type="button" className="enlace-tabla" disabled={ocupado}
                 onClick={() => alVerificar(pago.id)}>Verificar</button>}</td>
-          </tr>
-          {vistos.includes(pago.id) && <tr className="fila-constancia"><td colSpan={6}>
-            <Constancia id={`constancia-${pago.id}`} abierta={desplegado} monto={soles(pago.monto)}
-              filas={filasDeConstancia(pago)} /></td></tr>}
-          </Fragment>;
+          </tr>;
         })}</tbody></table></div>
         : <div className="estado-panel">Todavía no hay pagos.</div>}
     </Estado>
@@ -418,7 +392,8 @@ export function MiPlan() {
           <h2 id="titulo-incluye">Lo que incluye tu plan</h2>
           <Lista plan={actual.plan} clase="en-columnas" />
         </section>
-        {pagos && <HistorialPagos alVerificar={verificar} ocupado={verificando} />}
+        {pagos && <HistorialPagos alVerificar={verificar} ocupado={verificando}
+          alVolver={Boolean(ubicacion.state?.historial)} />}
       </>}
     </Estado></>;
 }

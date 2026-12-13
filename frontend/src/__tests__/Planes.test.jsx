@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { AuditoriaAdministrador, ConfiguracionAdministrador } from '../paginas/Administrador';
+import { PaginaConstancia } from '../paginas/Constancia';
 import { ElegirPlan, MiPlan } from '../paginas/Planes';
 
 const servicios = vi.hoisted(() => ({
@@ -53,6 +54,7 @@ function abrir(ruta = '/administrador/plan', props = {}) {
   return render(<MemoryRouter initialEntries={[ruta]}><Routes>
     <Route path="/administrador/plan" element={<MiPlan />} />
     <Route path="/administrador/plan/elegir" element={<ElegirPlan {...props} />} />
+    <Route path="/administrador/plan/constancia/:id" element={<PaginaConstancia />} />
   </Routes><Direccion /></MemoryRouter>);
 }
 
@@ -325,28 +327,44 @@ const PAGADO = { id: 'a1b2c3d4-0000-4000-8000-000000000000', plan: 'municipal', 
   periodo: 'mensual', monto: 199, estado: 'APROBADO', fecha: '2026-12-12T15:30:00Z',
   vence_en: '2027-01-11T15:31:00Z', operacion: 'PAY01EJEMPLO' };
 
-it('un pago aprobado despliega su constancia dentro del historial y se puede imprimir y plegar', async () => {
+const RUTA_CONSTANCIA = `/administrador/plan/constancia/${PAGADO.id}`;
+
+it('desde el historial se entra a la constancia, se imprime y se vuelve a Mi plan', async () => {
   const imprimir = vi.spyOn(window, 'print').mockImplementation(() => {});
+  document.title = 'UrbanCloud AI';
   servicios.pagos.mockResolvedValue({ pagos: [PAGADO] });
   abrir();
-  fireEvent.click(await screen.findByRole('button', { name: 'Ver detalles' }));
-  const hoja = screen.getByRole('region', { name: 'Constancia de pago' });
-  ['S/ 199', 'UC-A1B2C3D4', 'Municipal', 'Mensual', '11 de enero de 2027', 'PAY01EJEMPLO',
-    'Documento informativo: no reemplaza a la boleta ni a la factura.']
+  const enlace = await screen.findByRole('link', { name: 'Ver detalles' });
+  expect(enlace.getAttribute('href')).toBe(RUTA_CONSTANCIA);
+  fireEvent.click(enlace);
+  const hoja = await screen.findByRole('article', { name: 'Constancia UC-A1B2C3D4' });
+  ['S/ 199.00', 'Pago aprobado', 'Plan Municipal', 'Suscripción mensual', '12/12/2026 al 11/01/2027',
+    'PAY01EJEMPLO', 'Documento informativo: no reemplaza a la boleta ni a la factura.']
     .forEach((texto) => expect(hoja.textContent).toContain(texto));
   expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.title).toBe('Constancia UC-A1B2C3D4 - UrbanCloud AI');
   fireEvent.click(screen.getByRole('button', { name: 'Imprimir o guardar PDF' }));
   expect(imprimir).toHaveBeenCalledTimes(1);
-  const plegar = screen.getByRole('button', { name: 'Ocultar detalles' });
-  expect(plegar.getAttribute('aria-expanded')).toBe('true');
-  fireEvent.click(plegar);
-  expect(screen.queryByRole('region', { name: 'Constancia de pago' })).toBeNull();
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a Mi plan' }));
+  await screen.findByRole('heading', { name: 'Historial de pagos' });
+  expect(document.title).toBe('UrbanCloud AI');
   imprimir.mockRestore();
+});
+
+it.each([
+  ['no existe', []],
+  ['no está aprobado', [{ ...PAGADO, estado: 'RECHAZADO' }]],
+])('no muestra constancia de un pago que %s', async (_caso, lista) => {
+  servicios.pagos.mockResolvedValue({ pagos: lista });
+  abrir(RUTA_CONSTANCIA);
+  await screen.findByText('No encontramos esa constancia.');
+  expect(screen.queryByRole('article')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Imprimir o guardar PDF' })).toBeNull();
 });
 
 it('un pago sin aprobar no ofrece constancia', async () => {
   servicios.pagos.mockResolvedValue({ pagos: [{ ...PAGADO, estado: 'RECHAZADO', operacion: null }] });
   abrir();
   await screen.findByRole('button', { name: 'Verificar' });
-  expect(screen.queryByRole('button', { name: 'Ver detalles' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Ver detalles' })).toBeNull();
 });

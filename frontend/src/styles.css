@@ -2173,209 +2173,278 @@ small,.muted {
   }
 }
 
-.boton-detalle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
+a.enlace-tabla {
+  text-decoration: none;
 }
 
-.boton-detalle svg {
-  transition: transform .25s;
+a.enlace-tabla:hover {
+  text-decoration: underline;
 }
 
-.boton-detalle[aria-expanded='true'] svg {
-  transform: rotate(180deg);
+.vista-constancia {
+  animation: entrar-vista .24s ease-out;
 }
 
-/* Permite que la constancia mida lo que se ve, aunque la tabla sea más ancha en el celular. */
-.historial-pagos .tabla-contenedor {
-  container-type: inline-size;
+@keyframes entrar-vista {
+  from { opacity: 0; transform: translateX(14px); }
 }
 
-.tabla-contenedor .fila-constancia td,
-.tabla-contenedor .fila-constancia:hover td {
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
-.constancia {
-  position: sticky;
-  left: 0;
-  width: 100cqw;
-  display: grid;
-  grid-template-rows: 0fr;
-  visibility: hidden;
-  opacity: 0;
-  transition: grid-template-rows .28s ease, opacity .28s ease, visibility .28s;
-}
-
-.constancia.abierta {
-  grid-template-rows: 1fr;
-  visibility: visible;
-  opacity: 1;
-  animation: desplegar .28s ease;
-}
-
-@keyframes desplegar {
-  from { grid-template-rows: 0fr; opacity: 0; }
-}
-
-.constancia-recorte {
-  min-height: 0;
+.recibo {
+  max-width: 720px;
+  margin: 0 auto;
   overflow: hidden;
-}
-
-.constancia-hoja {
-  display: grid;
-  grid-template-columns: minmax(180px, 230px) 1fr;
-  gap: 16px 28px;
-  margin: 2px 15px 16px;
-  padding: 20px;
+  background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  background: #f8fbfb;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
-.constancia-resumen {
+.recibo-cabecera {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 14px;
-  border-radius: 12px;
-  background: #eef7f6;
-  text-align: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 32px;
+  color: #fff;
+  background: var(--navy);
+  border-bottom: 5px solid var(--teal);
 }
 
-.constancia-resumen img {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-}
-
-.constancia-resumen h3 {
-  margin: 4px 0 0;
-  font-size: 14px;
-}
-
-.constancia-resumen > span:not(.insignia) {
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.constancia-resumen strong {
-  margin: 8px 0 4px;
-  font-size: 30px;
-  letter-spacing: -.04em;
-}
-
-.constancia-datos {
+.recibo-marca {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.recibo-marca img {
+  width: 50px;
+  height: 50px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.recibo-marca strong {
+  display: block;
+  font-size: 19px;
+  letter-spacing: -.02em;
+}
+
+.recibo-marca b {
+  color: #7ea6ff;
+}
+
+.recibo-marca span {
+  font-size: 11px;
+  color: #b9c6dc;
+}
+
+.recibo-numero {
+  text-align: right;
+}
+
+.recibo-numero span,
+.recibo-total span,
+.recibo-datos dt {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.recibo-numero span {
+  color: #9fb0cc;
+}
+
+.recibo-numero strong {
+  font-size: 18px;
+  letter-spacing: .04em;
+}
+
+.recibo-cuerpo {
+  padding: 22px 32px;
+}
+
+.recibo-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
-  min-width: 0;
+  padding: 20px 24px;
+  border-radius: 14px;
+  background: #eef7f6;
 }
 
-.constancia-datos dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px 20px;
-  margin: 0;
-}
-
-.constancia-datos dt {
-  font-size: 10px;
+.recibo-total span {
   color: var(--muted);
 }
 
-.constancia-datos dd {
-  margin: 3px 0 0;
+.recibo-total strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 38px;
+  line-height: 1.1;
+  letter-spacing: -.04em;
+  color: var(--navy);
+}
+
+.recibo-sello {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 16px;
+  border: 1.5px solid #0f9f91;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #087664;
+  background: #fff;
+}
+
+.recibo-datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  margin: 20px 0 22px;
+}
+
+.recibo-datos dt {
+  color: var(--muted);
+}
+
+.recibo-datos dd {
+  margin: 5px 0 0;
   font-size: 12px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.constancia-datos footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--line);
+.recibo-detalle {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
 }
 
-.constancia-datos footer small {
+.recibo-detalle thead th {
+  padding: 10px 12px;
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #2455bb;
+  background: #eef3fd;
+}
+
+.recibo-detalle td,
+.recibo-detalle tfoot th {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.recibo-detalle td strong {
+  display: block;
+}
+
+.recibo-detalle td span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.recibo-detalle tr > :last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.recibo-detalle tfoot th,
+.recibo-detalle tfoot td {
+  border-bottom: 2px solid var(--navy);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.recibo-pie {
+  display: grid;
+  gap: 4px;
+  padding: 18px 32px 22px;
+  border-top: 1px dashed var(--line);
+  text-align: center;
+}
+
+.recibo-pie strong {
+  font-size: 12px;
+  color: var(--navy);
+}
+
+.recibo-pie span {
   font-size: 10px;
   color: var(--muted);
 }
 
-.constancia-datos footer .btn {
-  margin: 0;
-}
-
 @media (max-width: 720px) {
-  .constancia-hoja {
-    grid-template-columns: 1fr;
-    margin: 2px 8px 12px;
-    padding: 14px;
+  .recibo-cabecera,
+  .recibo-cuerpo {
+    padding: 20px 16px;
+  }
+
+  .recibo-numero {
+    text-align: left;
+  }
+
+  .recibo-total {
+    padding: 16px;
+  }
+
+  .recibo-detalle {
+    font-size: 11px;
+  }
+
+  .recibo-detalle thead th,
+  .recibo-detalle td,
+  .recibo-detalle tfoot th {
+    padding-left: 6px;
+    padding-right: 6px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .constancia,
-  .constancia.abierta,
-  .boton-detalle svg {
+  .vista-constancia {
     animation: none;
-    transition: none;
   }
 }
 
-/* Al imprimir con una constancia abierta sale solo ella. */
+/* Al imprimir sale solo la hoja, sin menú ni botones. */
 @media print {
-  body:has(.constancia.abierta) *:not(:has(.constancia.abierta), .constancia.abierta, .constancia.abierta *) {
-    display: none !important;
-  }
-
-  body:has(.constancia.abierta) *:has(.constancia.abierta) {
-    display: block !important;
-    width: auto !important;
-    min-width: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: 0 !important;
-    background: none !important;
-    box-shadow: none !important;
-    overflow: visible !important;
-    container-type: normal !important;
-  }
-
-  .constancia.abierta {
-    position: static;
-    width: auto;
-    animation: none;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  :root:has(.constancia.abierta),
-  body:has(.constancia.abierta) {
+  :root:has(.recibo),
+  body:has(.recibo) {
     background: #fff !important;
   }
 
-  .constancia-datos dl {
-    grid-template-columns: 1fr 1.5fr;
+  body:has(.recibo) *:not(:has(.recibo), .recibo, .recibo *, style) {
+    display: none !important;
   }
 
-  .constancia-hoja {
-    grid-template-columns: 180px 1fr;
+  body:has(.recibo),
+  body:has(.recibo) *:has(.recibo) {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    animation: none !important;
   }
 
-  .constancia.abierta footer .btn {
-    display: none;
+  .recibo {
+    max-width: none;
+    margin: 14mm;
+    box-shadow: none;
   }
 }

@@ -10,6 +10,7 @@ import { PanelTecnico, DetalleTecnico } from './paginas/Tecnico';
 import { PanelAdministrador, UsuariosAdministrador, ConfiguracionAdministrador, AuditoriaAdministrador } from './paginas/Administrador';
 import { PaginaNotificaciones } from './paginas/Notificaciones';
 import { ElegirPlan, MiPlan } from './paginas/Planes';
+import { PaginaConstancia } from './paginas/Constancia';
 import { MiCuenta, OlvideClave, RestablecerClave, VerificarCorreo } from './paginas/Cuenta';
 import { destinoTrasEntrar } from './utilidades/destino';
 
@@ -75,6 +76,7 @@ export function Aplicacion() {
       <Route path="/administrador/configuracion" element={<RutaProtegida roles={['Administrador']}><ConfiguracionAdministrador /></RutaProtegida>} />
       <Route path="/administrador/plan" element={<RutaProtegida roles={['Administrador']}><MiPlan /></RutaProtegida>} />
       <Route path="/administrador/plan/elegir" element={<RutaProtegida roles={['Administrador']}><ElegirPlan /></RutaProtegida>} />
+      <Route path="/administrador/plan/constancia/:id" element={<RutaProtegida roles={['Administrador']}><PaginaConstancia /></RutaProtegida>} />
       <Route path="/administrador/auditoria" element={<RutaProtegida roles={['Administrador']}><AuditoriaAdministrador /></RutaProtegida>} />
     </Route>
     <Route path="*" element={<div className="estado-panel pantalla-carga">Página no encontrada. <a href="/">Volver al inicio</a></div>} />
