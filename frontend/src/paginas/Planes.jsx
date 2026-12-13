@@ -4,6 +4,7 @@ import { ArrowLeft, Check, ChevronDown, Download, Lock, X } from 'lucide-react';
 import { Aviso, Encabezado, Estado, TarjetasResumen } from '../componentes/Estado';
 import { usarDatos } from '../hooks/usarDatos';
 import { servicioDatos } from '../servicios/servicioDatos';
+import { conHabilitacion } from '../utilidades/habilitacion';
 
 // Etiquetas legibles. Una función o un límite nuevo definido en los datos del plan aparece igual,
 // con su clave como texto, sin tocar este archivo.
@@ -191,12 +192,13 @@ function guardarArchivo(contenido, nombre) {
 export function BotonExportar({ funcion, descargar, archivo, etiqueta, funciones }) {
   const [trabajando, establecerTrabajando] = useState(false);
   const [mensaje, establecerMensaje] = useState('');
+  const [habilitando, establecerHabilitando] = useState(false);
   const { datos } = usarDatos(servicioDatos.planes, []);
   const permitido = incluye(funciones, funcion);
   async function exportar() {
     establecerTrabajando(true);
     establecerMensaje('');
-    try { guardarArchivo(await descargar(), archivo); }
+    try { guardarArchivo(await conHabilitacion(descargar, establecerHabilitando), archivo); }
     catch (fallo) { establecerMensaje(fallo.message); }
     finally { establecerTrabajando(false); }
   }
@@ -209,6 +211,7 @@ export function BotonExportar({ funcion, descargar, archivo, etiqueta, funciones
   return <span className="exportar-bloqueado">
     <button type="button" className="btn btn-secondary" onClick={exportar} disabled={trabajando}>
       <Download size={16} aria-hidden="true" />{trabajando ? 'Preparando…' : etiqueta}</button>
+    {trabajando && habilitando && <small role="status">Habilitando las mejoras de tu plan; se descargará en unos segundos.</small>}
     {mensaje && <small role="alert">{mensaje}</small>}</span>;
 }
 
@@ -220,7 +223,7 @@ function avisoDeResultado(pago) {
     return { tipo: 'advertencia', texto: 'No se registró ningún pago. Si saliste antes de pagar, puedes intentarlo de nuevo.' };
   }
   if (pago.estado === 'APROBADO') {
-    return { tipo: 'exito', texto: `Pago aprobado: el plan ${pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.` };
+    return { tipo: 'exito', texto: `Pago aprobado: el plan ${pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.${AVISO_HABILITACION}` };
   }
   if (pago.estado === 'RECHAZADO') {
     return { tipo: 'error', texto: 'El pago fue rechazado. El plan no cambió; puedes intentarlo de nuevo.' };
@@ -265,11 +268,13 @@ function usarPagosSinRegistrar(activo, alEncontrar) {
   return revision;
 }
 
+const AVISO_HABILITACION = ' Las funciones nuevas pueden tardar hasta un minuto en habilitarse.';
+
 const avisoDeRevision = (pago) => `Tienes un pago de ${soles(pago.monto)} (plan ${pago.nombre}) en revisión. ${
   ''}Si vuelves a pagar y ese también se aprueba, serán dos cobros.`;
 
 const avisoDeHallazgo = (pago) => `Confirmamos un pago que no se había registrado: el plan ${
-  pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.`;
+  pago.nombre} está activo hasta el ${fecha(pago.vence_en)}.${AVISO_HABILITACION}`;
 
 function HistorialPagos({ alVerificar, ocupado, alVolver }) {
   const { datos, cargando, error, recargar } = usarDatos(servicioDatos.pagos, []);

@@ -1,4 +1,8 @@
-export function Estado({ cargando, error, vacio, children, alReintentar }) {
+export function Estado({ cargando, error, vacio, children, alReintentar, habilitando }) {
+  if (cargando && habilitando) return <div className="estado-panel" role="status">
+    <p><strong>Estamos habilitando las mejoras de tu plan.</strong></p>
+    <p>Puede tardar menos de un minuto; disculpa la molestia. Esta pantalla se actualizará sola.</p>
+  </div>;
   if (cargando) return <div className="estado-panel" role="status">Cargando información…</div>;
   if (error) return <div className="estado-panel error" role="alert"><p>{error}</p>
     {alReintentar && <button className="btn btn-secondary" onClick={alReintentar}>Reintentar</button>}

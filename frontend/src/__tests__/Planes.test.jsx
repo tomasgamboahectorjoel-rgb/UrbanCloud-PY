@@ -122,7 +122,7 @@ it('al volver de la pasarela verifica el pago y muestra el resultado', async () 
   servicios.verificarPago.mockResolvedValue({ estado: 'APROBADO', nombre: 'Municipal',
     vence_en: '2027-01-11T12:00:00+00:00' });
   abrir(`/administrador/plan?pago=${COBRO}&payment_id=1000`);
-  await screen.findByText('Pago aprobado: el plan Municipal está activo hasta el 11/01/2027.');
+  await screen.findByText('Pago aprobado: el plan Municipal está activo hasta el 11/01/2027. Las funciones nuevas pueden tardar hasta un minuto en habilitarse.');
   expect(servicios.verificarPago).toHaveBeenCalledTimes(1);
   expect(servicios.verificarPago).toHaveBeenCalledWith(COBRO);
 });
@@ -386,4 +386,33 @@ it('un pago sin aprobar no ofrece constancia', async () => {
   abrir();
   await screen.findByRole('button', { name: 'Verificar' });
   expect(screen.queryByRole('link', { name: 'Ver detalles' })).toBeNull();
+});
+
+const sinFuncionTodavia = () => Object.assign(
+  new Error('Tu plan actual no incluye esta función. Mejora tu plan para usarla.'), { estado: 403 });
+
+it('recién pagado, avisa que la función se está habilitando y reintenta sola', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  servicios.funciones.mockResolvedValue(funcionesDe(MUNICIPAL));
+  servicios.auditoria.mockRejectedValueOnce(sinFuncionTodavia())
+    .mockResolvedValue({ data: [], last_page: 1 });
+  render(<MemoryRouter><AuditoriaAdministrador /></MemoryRouter>);
+  expect(await screen.findByText('Estamos habilitando las mejoras de tu plan.')).toBeTruthy();
+  expect(screen.queryByText(/no incluye esta función/)).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(await screen.findByRole('table')).toBeTruthy();
+  expect(servicios.auditoria).toHaveBeenCalledTimes(2);
+  vi.useRealTimers();
+});
+
+it('si la función sigue sin habilitarse, deja de reintentar y muestra el motivo', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  servicios.funciones.mockResolvedValue(funcionesDe(MUNICIPAL));
+  servicios.configuracion.mockRejectedValue(sinFuncionTodavia());
+  render(<MemoryRouter><ConfiguracionAdministrador /></MemoryRouter>);
+  await screen.findByText('Estamos habilitando las mejoras de tu plan.');
+  for (let vez = 0; vez < 10; vez += 1) await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/no incluye esta función/);
+  expect(servicios.configuracion).toHaveBeenCalledTimes(10);
+  vi.useRealTimers();
 });

@@ -6,6 +6,7 @@ import { Paginacion } from '../componentes/Paginacion';
 import { usarDatos } from '../hooks/usarDatos';
 import { servicioDatos } from '../servicios/servicioDatos';
 import { fecha } from '../utilidades/formato';
+import { conHabilitacion } from '../utilidades/habilitacion';
 import { BotonExportar, FuncionBloqueada, incluye, usarFunciones } from './Planes';
 
 export function PanelAdministrador() {
@@ -180,7 +181,9 @@ export function ConfiguracionAdministrador() {
 }
 
 function ConfiguracionDisponible() {
-  const { datos, cargando, error, recargar } = usarDatos(servicioDatos.configuracion, []);
+  const [habilitando, establecerHabilitando] = useState(false);
+  const { datos, cargando, error, recargar } = usarDatos(
+    () => conHabilitacion(servicioDatos.configuracion, establecerHabilitando), []);
   const [valores, establecerValores] = useState(null);
   const [mensaje, establecerMensaje] = useState('');
   const base = valores || {
@@ -193,7 +196,7 @@ function ConfiguracionDisponible() {
     catch (fallo) { establecerMensaje(fallo.message); }
   }
   return <><Encabezado seccion="ADMINISTRADOR" titulo="Configuración" />
-    <Aviso mensaje={mensaje} /><Estado cargando={cargando} error={error} alReintentar={recargar}>
+    <Aviso mensaje={mensaje} /><Estado cargando={cargando} error={error} alReintentar={recargar} habilitando={habilitando}>
       <div className="distribucion"><section className="tarjeta padding"><h2>Reglas del sistema</h2>
         <form className="formulario" onSubmit={guardar}><label className="campo"><span>Umbral de confianza IA (%)</span>
           <input type="number" min="0" max="100" value={base.umbral_confianza_ia}
@@ -218,11 +221,13 @@ export function AuditoriaAdministrador() {
 
 function AuditoriaDisponible({ funciones }) {
   const [pagina, establecerPagina] = useState(1);
-  const { datos, cargando, error, recargar } = usarDatos(() => servicioDatos.auditoria(pagina), [pagina]);
+  const [habilitando, establecerHabilitando] = useState(false);
+  const { datos, cargando, error, recargar } = usarDatos(
+    () => conHabilitacion(() => servicioDatos.auditoria(pagina), establecerHabilitando), [pagina]);
   return <><Encabezado seccion="ADMINISTRADOR" titulo="Auditoría" accion={
     <BotonExportar funcion="exportar_auditoria" funciones={funciones} archivo="auditoria.csv"
       etiqueta="Exportar auditoría (CSV)" descargar={servicioDatos.exportarAuditoria} />} />
-    <Estado cargando={cargando} error={error} alReintentar={recargar}>
+    <Estado cargando={cargando} error={error} alReintentar={recargar} habilitando={habilitando}>
       <div className="tarjeta tabla-contenedor"><table><thead><tr><th>Momento</th><th>Acción</th><th>Responsable</th><th>Incidencia</th><th>Detalle</th></tr></thead>
         <tbody>{datos?.data?.map((item) => <tr key={item.id}><td>{fecha(item.fecha)}</td><td>{item.accion}</td>
           <td>{item.responsable || 'Sistema'}</td><td>{item.incidencia || '—'}</td>
