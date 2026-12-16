@@ -9,6 +9,7 @@ import { usarSesion } from '../contexto/Sesion';
 import { usarDatos } from '../hooks/usarDatos';
 import { servicioDatos } from '../servicios/servicioDatos';
 import { IconoMarca, Marca } from './Marca';
+import { TEXTO_PIE } from '../utilidades/version';
 
 const menus = {
   Ciudadano: [
@@ -89,6 +90,7 @@ export function Marco() {
             <LogOut size={17} aria-hidden="true" />Cerrar sesión</button></div>
       </header>
       <main className="contenido"><Outlet /></main>
+      <footer className="pie-sistema">{TEXTO_PIE}</footer>
     </div>
   </div>;
 }

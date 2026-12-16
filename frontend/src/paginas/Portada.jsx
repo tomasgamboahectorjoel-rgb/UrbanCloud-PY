@@ -6,6 +6,7 @@ import { destinoTrasEntrar } from '../utilidades/destino';
 import { SeccionPlanes } from './Planes';
 import '../estilos/portada.css';
 import '../estilos/portada-ajustes.css';
+import { TEXTO_PIE } from '../utilidades/version';
 
 const documentos = {
   'Privacidad': (
@@ -313,7 +314,7 @@ export function Portada({ children }) {
                 <button type="button" key={titulo} onClick={() => abrirInfo(titulo)}>{titulo}</button>)}
             </nav>
           </div>
-          <div className="lp-footer-bottom"><span>© UrbanCloud AI</span><span>Servicio de reporte y seguimiento</span></div>
+          <div className="lp-footer-bottom"><span>{TEXTO_PIE}</span><span>Servicio de reporte y seguimiento</span></div>
         </div>
       </footer>
 

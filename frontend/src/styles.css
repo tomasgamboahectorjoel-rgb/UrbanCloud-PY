@@ -279,6 +279,13 @@ small,.muted {
   padding: 31px clamp(20px,3.3vw,50px) 70px;
 }
 
+.pie-sistema {
+  padding: 0 clamp(20px,3.3vw,50px) 28px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .eyebrow {
   display: inline-flex;
   align-items: center;
