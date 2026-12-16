@@ -20,4 +20,8 @@ python iniciar_local.py
 
 Abre `http://127.0.0.1:5173`. El arranque usa los roles SQL individuales; `backend/` no participa. `compose.yaml` prepara contenedores, pendiente de validación con Docker. Los históricos se preservan fuera del repositorio publicado.
 
+## Versiones
+
+La versión actual es la **2.4.0** y se muestra en el pie de la aplicación. Criterio de numeración: sube el número menor cuando se añaden componentes o funcionalidades (1.0 → 1.1) y el mayor cuando cambia la arquitectura (1.0 → 2.0). La lista de cambios por versión está en [`CHANGELOG.md`](CHANGELOG.md) y cada versión es una etiqueta de git (`git tag -n`).
+
 Para la arquitectura, variables por servicio, pruebas, GCP, AWS, Kubernetes, seguridad y evidencias de entrega, lee [`GUIA_DESPLIEGUE_URBANCLOUD_AI.md`](GUIA_DESPLIEGUE_URBANCLOUD_AI.md).
