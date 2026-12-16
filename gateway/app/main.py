@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .configuracion import Configuracion, configurar
+from .version import VERSION
 
 registro = logging.getLogger(__name__)
 HOP_BY_HOP = {
@@ -60,7 +61,7 @@ def crear_app(configuracion: Configuracion | None = None,
 
     @app.get("/health")
     async def salud():
-        return {"estado": "ok", "componente": "gateway",
+        return {"estado": "ok", "componente": "gateway", "version": VERSION,
                 "upstream_verificado": False}
 
     async def reenviar(solicitud: Request):
