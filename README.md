@@ -1,11 +1,11 @@
 # UrbanCloud AI — microservicios
 
-Frontend React/Vite, Gateway y ocho servicios FastAPI sobre un Supabase nuevo (seis esquemas base más `uc_suscripciones` para los planes, y un rol SQL por servicio). Las fotos se almacenan en un bucket privado de Supabase Storage; la clasificación IA utiliza la API externa existente.
+Frontend React/Vite, Gateway y ocho servicios FastAPI sobre un Supabase nuevo (siete esquemas `uc_*`, 29 tablas y un rol SQL por servicio). Incluye planes de suscripción y su pago con Mercado Pago (credencial de prueba). Las fotos se almacenan en un bucket privado de Supabase Storage; la clasificación IA utiliza la API externa existente.
 
 ## Inicio local
 
 1. Clona el repositorio y entra en la raíz. Instala Python 3.12, Node 22 y pnpm 10.
-2. Copia `.env.example` a `.env` y rellena las URL SQL (una por servicio, incluida `UC_SUSCRIPCIONES_DATABASE_URL`), secretos y S3 **sin añadir el archivo a Git**. Inicializa un Supabase nuevo con [`base_datos/LEEME.md`](base_datos/LEEME.md) y los SQL [`01–07`](base_datos/sql).
+2. Copia `.env.example` a `.env` y rellena las URL SQL (una por servicio, incluida `UC_SUSCRIPCIONES_DATABASE_URL`), secretos y S3 **sin añadir el archivo a Git**. Inicializa un Supabase nuevo con [`base_datos/LEEME.md`](base_datos/LEEME.md) y los SQL [`01–09`](base_datos/sql) (el `06_verificar.sql` se ejecuta al final).
 3. Crea un venv independiente y ejecuta:
 
 ```powershell
@@ -19,6 +19,10 @@ python iniciar_local.py
 ```
 
 Abre `http://127.0.0.1:5173`. El arranque usa los roles SQL individuales; `backend/` no participa. `compose.yaml` prepara contenedores, pendiente de validación con Docker. Los históricos se preservan fuera del repositorio publicado.
+
+## Nube
+
+La versión 2.4.0 se desplegó en Google Cloud Run (10 servicios, `us-west1`) y, en parte, en AWS ECS Express Mode (Suscripciones, Notificaciones, Auditoría y Evidencias). Los scripts de construcción y despliegue, los diagramas, los manuales y los resultados de pruebas están en la carpeta de entrega de la Unidad III.
 
 ## Versiones
 
