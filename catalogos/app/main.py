@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .configuracion import Configuracion, configurar
 from .configuraciones import ConfiguracionNueva
-from . import configuraciones
+from . import configuraciones, institucion
 from .consultas import obtener_catalogos
 from .esquemas import Catalogos
 from .planes import ConsultaPlan
@@ -156,6 +156,32 @@ def crear_app(
             return configuraciones.guardar(solicitud.app.state.motor, actor, datos)
         except SQLAlchemyError:
             registro.exception("No se pudo guardar la configuración.")
+            raise HTTPException(503, "El servidor no está disponible.") from None
+
+    @app.get("/institucion", tags=["Institución"])
+    def institucion_publica(solicitud: Request):
+        # Pública: la portada la necesita antes de iniciar sesión.
+        try:
+            return institucion.leer(solicitud.app.state.motor)
+        except SQLAlchemyError:
+            registro.exception("No se pudo leer la institución.")
+            raise HTTPException(503, "El servidor no está disponible.") from None
+
+    @app.get("/administracion/institucion", tags=["Institución"])
+    def leer_institucion(solicitud: Request, _actor: int = Depends(exigir_administrador)):
+        try:
+            return institucion.leer(solicitud.app.state.motor)
+        except SQLAlchemyError:
+            registro.exception("No se pudo leer la institución.")
+            raise HTTPException(503, "El servidor no está disponible.") from None
+
+    @app.patch("/administracion/institucion", tags=["Institución"])
+    def guardar_institucion(solicitud: Request, datos: institucion.InstitucionNueva,
+                            actor: int = Depends(exigir_administrador)):
+        try:
+            return institucion.guardar(solicitud.app.state.motor, actor, datos)
+        except SQLAlchemyError:
+            registro.exception("No se pudo guardar la institución.")
             raise HTTPException(503, "El servidor no está disponible.") from None
 
     return app

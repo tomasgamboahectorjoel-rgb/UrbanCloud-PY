@@ -68,11 +68,12 @@ def crear_app(configuracion: Configuracion | None = None,
         ruta = solicitud.scope.get("raw_path", b"/").decode("ascii")
         consulta = solicitud.scope.get("query_string", b"")
         usar_panel = solicitud.method == "GET" and ruta == "/panel/resumen"
-        usar_configuracion = (ruta == "/administracion/configuracion"
+        usar_configuracion = (ruta in {"/administracion/configuracion",
+                                       "/administracion/institucion"}
                               and solicitud.method in {"GET", "PATCH"})
         usar_catalogos = (
             solicitud.method == "GET"
-            and ruta in {"/catalogos", "/catalogos/"}
+            and ruta in {"/catalogos", "/catalogos/", "/institucion"}
         )
         usar_notificaciones = (
             ruta == "/notificaciones"

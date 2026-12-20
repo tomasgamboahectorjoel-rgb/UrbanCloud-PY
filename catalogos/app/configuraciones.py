@@ -38,6 +38,8 @@ class ConfiguracionNueva(BaseModel):
 def _listar(conexion) -> list[dict]:
     filas = conexion.execute(select(
         ajustes.c.clave, ajustes.c.valor, ajustes.c.descripcion,
+    ).where(
+        ~ajustes.c.clave.startswith("INSTITUCION_", autoescape=True)
     ).order_by(ajustes.c.clave))
     return [dict(fila._mapping) for fila in filas]
 

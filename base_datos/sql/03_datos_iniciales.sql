@@ -43,4 +43,12 @@ INSERT INTO uc_catalogos.configuraciones_sistema (clave, valor, descripcion, cre
     ('UMBRAL_CONFIANZA_IA', '70', 'Umbral mínimo de confianza de IA en porcentaje', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     ('ALERTAS_DUPLICADOS_ACTIVAS', 'true', 'Activa alertas de reportes cercanos', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
+-- Datos de la institución (los edita el administrador en «Mi institución»).
+INSERT INTO uc_catalogos.configuraciones_sistema (clave, valor, descripcion, created_at, updated_at) VALUES
+    ('INSTITUCION_NOMBRE', 'Municipalidad Distrital de Nuevo Chimbote', 'Nombre oficial de la institución', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('INSTITUCION_NOMBRE_CORTO', 'Nuevo Chimbote', 'Nombre corto que se muestra en pantallas y mensajes', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('INSTITUCION_CORREO', 'urbancloudai@gmail.com', 'Correo de contacto y de consultas de privacidad', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('INSTITUCION_TELEFONO', '', 'Teléfono de atención', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('INSTITUCION_DIRECCION', '', 'Dirección de atención', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
 COMMIT;
