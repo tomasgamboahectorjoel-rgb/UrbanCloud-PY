@@ -13,6 +13,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.configuracion import Configuracion, configurar
 from app.main import crear_app
+from app.pasarela import MercadoPago
 from app.modelos import historial_planes, metadatos, pagos, planes, suscripcion
 
 TOKEN = "secreto-prueba"
@@ -40,6 +41,8 @@ class PasarelaFalsa:
         self.pagos = 0
         self.anuladas = []
         self.no_anula = False
+        self.rechaza_datos_extra = False
+        self.rechazados = []
 
     def pagar(self, referencia, estado="approved", monto=None, moneda="PEN"):
         """Añade un intento a la orden de esa referencia y devuelve el id de la orden."""
@@ -65,6 +68,9 @@ class PasarelaFalsa:
                 raise httpx.ConnectError("sin red", request=solicitud)
             if ruta == "/v1/orders" and solicitud.method == "POST":
                 cuerpo = json.loads(solicitud.content)
+                if self.rechaza_datos_extra and ("payer" in cuerpo or "statement_descriptor" in cuerpo["config"]):
+                    self.rechazados.append(cuerpo)
+                    return httpx.Response(400, json={"message": "campo no admitido"})
                 self.cobros.append(cuerpo)
                 self.cabeceras.append(solicitud.headers)
                 identificador = f"ORD{len(self.cobros):026d}"
@@ -92,7 +98,8 @@ class PasarelaFalsa:
         if solicitud.method == "POST" and solicitud.headers.get("x-csrf-token") != "csrf":
             return httpx.Response(419, json={"mensaje": "Solicitud no válida."})
         rol = cookie.split("uc_access=")[1].split(";")[0]
-        return httpx.Response(200, json={"usuario": {"id": 7, "rol": rol}})
+        return httpx.Response(200, json={"usuario": {"id": 7, "rol": rol, "nombre": "Ana Pérez Rojas",
+                                                      "correo": "ana@ejemplo.pe"}})
 
 
 def _motor(plan_inicial=1):
@@ -109,11 +116,11 @@ def _motor(plan_inicial=1):
     return motor
 
 
-def _abrir(motor, falsa, activos=True):
+def _abrir(motor, falsa, activos=True, **extra):
     config = Configuracion(
         "sqlite://", "http://identidad.interno", TOKEN, "http://auditoria.interno",
         pagos_activos=activos, mp_token="TOKEN-DE-PRUEBA", mp_secreto=SECRETO,
-        url_publica=PUBLICA)
+        url_publica=PUBLICA, **extra)
     return TestClient(crear_app(config, httpx.MockTransport(falsa), motor))
 
 
@@ -158,8 +165,8 @@ def test_el_monto_sale_de_la_base(entorno, periodo, monto):
     cobro = falsa.cobros[0]
     importe = f"{monto}.00"
     assert cobro["total_amount"] == importe
-    assert cobro["items"] == [{"title": cobro["items"][0]["title"], "quantity": 1,
-                               "unit_price": importe}]
+    (articulo,) = cobro["items"]
+    assert (articulo["quantity"], articulo["unit_price"]) == (1, importe)
     assert (cobro["type"], cobro["processing_mode"]) == ("online", "manual")
     assert cobro["external_reference"] == pago_id
     enlaces = cobro["config"]["online"]
@@ -169,6 +176,53 @@ def test_el_monto_sale_de_la_base(entorno, periodo, monto):
     (fila,) = filas(motor, pagos)
     assert (fila["estado"], fila["monto"], fila["usuario_id"]) == ("PENDIENTE", monto, 7)
     assert actual(cliente)["plan"]["codigo"] == "basico"  # crear el cobro no activa nada
+
+
+def test_la_orden_lleva_los_datos_del_comprador_y_del_item(entorno):
+    cliente, _, falsa = entorno
+    pago_id = cobrar(cliente, "integral", "anual").json()["id"]
+    cobro = falsa.cobros[0]
+    assert cobro["payer"] == {"email": "ana@ejemplo.pe", "first_name": "Ana",
+                              "last_name": "Pérez Rojas"}
+    assert cobro["config"]["statement_descriptor"] == "URBANCLOUD AI"
+    (articulo,) = cobro["items"]
+    assert articulo["category_id"] == "services"
+    assert articulo["external_code"] == "integral-anual"
+    assert "Integral" in articulo["description"] and "anual" in articulo["description"]
+    assert cobro["external_reference"] == pago_id
+
+
+def test_el_pagador_sin_apellido_o_sin_correo():
+    pasarela = MercadoPago(None, Configuracion("sqlite://", "http://identidad.interno", TOKEN))
+    assert pasarela._pagador({"correo": "a@b.pe", "nombre": "Ana"}) == {
+        "email": "a@b.pe", "first_name": "Ana"}
+    assert pasarela._pagador({"correo": "a@b.pe"}) == {"email": "a@b.pe"}
+    assert pasarela._pagador({"nombre": "Ana"}) is None
+    assert pasarela._pagador(None) is None
+
+
+def test_en_pruebas_se_envia_el_correo_de_comprador_configurado():
+    motor, falsa = _motor(), PasarelaFalsa()
+    with _abrir(motor, falsa, mp_correo_comprador="comprador@prueba.test") as cliente:
+        cliente.cookies.set("uc_access", "Administrador")
+        assert cobrar(cliente).status_code == 201
+    motor.dispose()
+    assert falsa.cobros[0]["payer"] == {"email": "comprador@prueba.test", "first_name": "Ana",
+                                        "last_name": "Pérez Rojas"}
+
+
+def test_si_la_pasarela_rechaza_los_datos_extra_se_cobra_con_el_cuerpo_minimo(entorno):
+    cliente, motor, falsa = entorno
+    falsa.rechaza_datos_extra = True
+    respuesta = cobrar(cliente)
+    assert respuesta.status_code == 201
+    assert len(falsa.rechazados) == 1
+    cobro = falsa.cobros[0]
+    assert "payer" not in cobro and "statement_descriptor" not in cobro["config"]
+    assert set(cobro["items"][0]) == {"title", "quantity", "unit_price"}
+    assert falsa.cabeceras[0]["x-idempotency-key"] == f"{respuesta.json()['id']}-minimo"
+    (fila,) = filas(motor, pagos)
+    assert fila["estado"] == "PENDIENTE"
 
 
 def test_quien_puede_pagar_y_que(entorno):
@@ -423,10 +477,12 @@ def test_con_pagos_apagados_todo_queda_como_antes():
       "PAGOS_MINUTOS_ENLACE": "0"}, "PAGOS_MINUTOS_ENLACE"),
     ({"MP_ACCESS_TOKEN": "t", "PUBLIC_FRONTEND_URL": PUBLICA, "MP_WEBHOOK_SECRET": "s",
       "PAGOS_MINUTOS_ENLACE": "cinco"}, "PAGOS_MINUTOS_ENLACE"),
+    ({"MP_ACCESS_TOKEN": "t", "PUBLIC_FRONTEND_URL": PUBLICA, "MP_WEBHOOK_SECRET": "s",
+      "MP_CORREO_COMPRADOR": "no-es-un-correo"}, "MP_CORREO_COMPRADOR"),
 ])
 def test_los_pagos_no_arrancan_mal_configurados(monkeypatch, variables, falla):
     for nombre in ("MP_ACCESS_TOKEN", "PUBLIC_FRONTEND_URL", "MP_WEBHOOK_SECRET", "MP_API_URL",
-                   "PAGOS_MINUTOS_ENLACE"):
+                   "PAGOS_MINUTOS_ENLACE", "MP_CORREO_COMPRADOR"):
         monkeypatch.delenv(nombre, raising=False)
     monkeypatch.setenv("PAGOS_ACTIVOS", "true")
     for nombre, valor in variables.items():

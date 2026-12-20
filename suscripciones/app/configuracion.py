@@ -1,6 +1,7 @@
 """Configuración local del servicio de suscripciones."""
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -20,6 +21,8 @@ class Configuracion:
     mp_secreto: str = ""
     url_publica: str = ""
     mp_api: str = "https://api.mercadopago.com"
+    # Correo de comprador para el entorno de pruebas de la pasarela. Vacío, se envía el de quien paga.
+    mp_correo_comprador: str = ""
     # Plazo para pagar un enlace: corto, para que uno viejo no cambie el plan más tarde.
     minutos_enlace: int = 10
 
@@ -69,8 +72,12 @@ def _configurar_pagos() -> dict:
     # El token solo viaja a Mercado Pago o a un simulador en el mismo equipo.
     if api != API_MERCADO_PAGO and not (es_local(api) and es_local(publica)):
         raise ValueError("MP_API_URL solo admite la API de Mercado Pago o un simulador local.")
+    correo = os.getenv("MP_CORREO_COMPRADOR", "").strip()
+    if correo and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", correo):
+        raise ValueError("MP_CORREO_COMPRADOR debe ser un correo válido.")
     minutos = os.getenv("PAGOS_MINUTOS_ENLACE", "").strip() or "10"
     if not minutos.isdecimal() or not 1 <= int(minutos) <= 1440:
         raise ValueError("PAGOS_MINUTOS_ENLACE debe ser un número de minutos entre 1 y 1440.")
     return {"pagos_activos": True, "mp_token": token, "mp_secreto": secreto,
-            "url_publica": publica, "mp_api": api, "minutos_enlace": int(minutos)}
+            "url_publica": publica, "mp_api": api, "minutos_enlace": int(minutos),
+            "mp_correo_comprador": correo}

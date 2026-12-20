@@ -210,7 +210,11 @@ def crear_app(config: Configuracion | None = None,
         try:
             preferencia, destino = await cobro.crear_cobro(
                 str(pago_id), f"UrbanCloud AI - Plan {cotizacion['nombre']} ({datos.periodo})",
-                cotizacion["monto"])
+                cotizacion["monto"],
+                comprador={"correo": admin.get("correo"), "nombre": admin.get("nombre")},
+                detalle={"codigo": f"{datos.plan}-{datos.periodo}",
+                         "descripcion": (f"Suscripción {datos.periodo} al plan {cotizacion['nombre']} "
+                                         "de UrbanCloud AI")})
         except ErrorPasarela as error:
             registro.warning("No se pudo crear el cobro: %s", error)
             raise HTTPException(503, PASARELA_NO_DISPONIBLE) from None

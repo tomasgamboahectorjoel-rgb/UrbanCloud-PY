@@ -2,12 +2,15 @@
 
 import hashlib
 import hmac
+import logging
 import re
 from urllib.parse import urlsplit
 
 import httpx
 
 from .configuracion import Configuracion, es_local
+
+registro = logging.getLogger(__name__)
 
 ESPERA = 10
 # Anular un enlace anterior no debe retrasar la compra nueva.
@@ -19,6 +22,10 @@ ID_DE_ORDEN = re.compile(r"ORD[A-Z0-9]{1,37}")
 MEDIOS_DE_PAGO = {"not_allowed_types": ["ticket", "atm"],
                   "not_allowed_ids": ["pagoefectivo_atm", "paycash"],
                   "max_installments": 1}
+# Nombre que ve el pagador en el resumen de su tarjeta (la pasarela admite pocos caracteres).
+NOMBRE_EN_TARJETA = "URBANCLOUD AI"
+# Rubro del ítem: se cobra un servicio de software por suscripción.
+CATEGORIA = "services"
 # Estados de un pago de la orden que ya no terminarán en cobro.
 SIN_COBRO = {"failed", "rejected", "canceled", "cancelled", "expired", "refunded", "charged_back"}
 
@@ -54,10 +61,28 @@ class MercadoPago:
             raise ErrorPasarela("respuesta inesperada")
         return cuerpo
 
-    async def crear_cobro(self, referencia: str, titulo: str, monto: float) -> tuple[str, str]:
+    def _pagador(self, comprador: dict | None) -> dict | None:
+        """Datos de quien paga, para que la pasarela valide el cobro. Sin correo no se envía nada."""
+        comprador = comprador or {}
+        correo = self._config.mp_correo_comprador or str(comprador.get("correo") or "").strip()
+        if not correo:
+            return None
+        pagador = {"email": correo}
+        partes = str(comprador.get("nombre") or "").split()
+        if partes:
+            pagador["first_name"] = partes[0]
+            if len(partes) > 1:
+                pagador["last_name"] = " ".join(partes[1:])
+        return pagador
+
+    async def crear_cobro(self, referencia: str, titulo: str, monto: float,
+                          comprador: dict | None = None,
+                          detalle: dict | None = None) -> tuple[str, str]:
         """Crea la orden y devuelve su identificador y la página donde se paga.
 
         La moneda la fija el país de la cuenta vendedora; se comprueba al confirmar el pago.
+        La orden lleva los datos del comprador y del ítem que la pasarela usa contra el fraude;
+        si los rechazara, se repite con el cuerpo mínimo para no dejar a nadie sin poder pagar.
         """
         regreso = f"{self._config.url_publica}/administrador/plan?pago={referencia}"
         enlaces = {"success_url": regreso, "failure_url": regreso, "pending_url": regreso}
@@ -65,7 +90,7 @@ class MercadoPago:
         if regreso.startswith("https://"):
             enlaces["auto_return"] = "approved"
         importe = f"{monto:.2f}"
-        datos = {
+        minimo = {
             "type": "online",
             "processing_mode": "manual",
             "total_amount": importe,
@@ -75,8 +100,27 @@ class MercadoPago:
             "config": {"online": enlaces,
                        "payment_method": MEDIOS_DE_PAGO},
         }
-        cuerpo = self._cuerpo(await self._pedir(
-            "POST", "/v1/orders", {"X-Idempotency-Key": referencia}, json=datos))
+        detalle = detalle or {}
+        articulo = {**minimo["items"][0], "category_id": CATEGORIA}
+        if detalle.get("descripcion"):
+            articulo["description"] = detalle["descripcion"]
+        if detalle.get("codigo"):
+            articulo["external_code"] = detalle["codigo"]
+        completo = {**minimo, "items": [articulo],
+                    "config": {**minimo["config"], "statement_descriptor": NOMBRE_EN_TARJETA}}
+        pagador = self._pagador(comprador)
+        if pagador:
+            completo["payer"] = pagador
+        try:
+            cuerpo = self._cuerpo(await self._pedir(
+                "POST", "/v1/orders", {"X-Idempotency-Key": referencia}, json=completo))
+        except ErrorPasarela as error:
+            if str(error) not in {"respuesta 400", "respuesta 422"}:
+                raise
+            registro.warning("La pasarela rechazó los datos adicionales de la orden (%s); "
+                             "se repite con el cuerpo mínimo.", error)
+            cuerpo = self._cuerpo(await self._pedir(
+                "POST", "/v1/orders", {"X-Idempotency-Key": f"{referencia}-minimo"}, json=minimo))
         identificador, destino = cuerpo.get("id"), cuerpo.get("checkout_url")
         if not (isinstance(identificador, str) and ID_DE_ORDEN.fullmatch(identificador)
                 and isinstance(destino, str)):
