@@ -8,6 +8,13 @@ UrbanCloud AI sigue la numeración `vMAYOR.MENOR.PARCHE` con el criterio indicad
 
 Cada versión es una etiqueta anotada de git (`git tag -n`). El formato sigue «Keep a Changelog», en español.
 
+## [Sin publicar]
+### Cambiado
+- Pagos: la orden que Suscripciones envía a Mercado Pago incluye ahora el correo, el nombre y el apellido de quien paga, el nombre del comercio en el resumen de la tarjeta («URBANCLOUD AI») y, en cada ítem, su código, su descripción y su categoría. Si Mercado Pago rechaza esos campos (error 400 o 422), la orden se repite con el cuerpo mínimo.
+
+### Agregado
+- Variable opcional `MP_CORREO_COMPRADOR` en Suscripciones: con credenciales de prueba, envía a Mercado Pago el correo de un comprador de prueba en lugar del de quien paga. Con credenciales de producción se deja vacía.
+
 ## [2.5.0] - 2026-12-20
 ### Agregado
 - Panel «Mi institución» para el administrador: nombre oficial, nombre corto, correo, teléfono y dirección de la institución, con vista previa, validación y registro en auditoría. Está disponible en todos los planes.
