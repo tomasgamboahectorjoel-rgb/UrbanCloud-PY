@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.configuracion.base import sesion_bd
 from app.modelos.dominio import EstadoIncidencia, Incidencia, Usuario
-from app.repositorios.consultas import detalle, pagina, resumen
+from app.repositorios.consultas import confianza_ia, detalle, pagina, resumen
 from app.seguridad.sesiones import exigir_rol
 from app.servicios import flujo
 
@@ -30,7 +30,8 @@ class Resolucion(BaseModel):
 def bandeja(request: Request, page: int = Query(default=1, ge=1), db: Session = Depends(sesion_bd)):
     consulta = select(Incidencia).join(EstadoIncidencia).where(
         EstadoIncidencia.nombre.in_(["En revisión", "Revisión solicitada"])).order_by(Incidencia.created_at)
-    return pagina(db, consulta, page, lambda item: detalle(db, item, str(request.base_url)))
+    return pagina(db, consulta, page, lambda item: {**detalle(db, item, str(request.base_url)),
+                                                    "confianza": confianza_ia(db, item)})
 
 
 @router.get("/incidencias/todas")
@@ -49,7 +50,8 @@ def todas(buscar: str | None = Query(default=None, max_length=90),
         consulta = consulta.where(Incidencia.area_id == area_id)
     if prioridad_id:
         consulta = consulta.where(Incidencia.prioridad_id == prioridad_id)
-    return pagina(db, consulta.order_by(Incidencia.created_at.desc()), page, lambda item: resumen(db, item))
+    return pagina(db, consulta.order_by(Incidencia.created_at.desc()), page,
+                  lambda item: {**resumen(db, item), "confianza": confianza_ia(db, item)})
 
 
 @router.get("/incidencias/{incidencia_id}")

@@ -35,6 +35,13 @@ def resumen(db: Session, incidencia: Incidencia) -> dict:
             "fecha_limite": iso(incidencia.fecha_limite)}
 
 
+def confianza_ia(db: Session, incidencia: Incidencia) -> float | None:
+    """Confianza del análisis de IA más reciente de la incidencia (0 a 1), o None si no tiene análisis."""
+    valor = db.scalar(select(AnalisisIA.confianza).where(AnalisisIA.incidencia_id == incidencia.id)
+                      .order_by(AnalisisIA.created_at.desc()).limit(1))
+    return float(valor) if valor is not None else None
+
+
 def detalle(db: Session, incidencia: Incidencia, base_url: str, ciudadano: bool = False) -> dict:
     datos = resumen(db, incidencia)
     datos.update(descripcion=incidencia.descripcion,

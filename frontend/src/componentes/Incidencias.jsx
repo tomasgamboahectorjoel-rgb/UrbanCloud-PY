@@ -3,13 +3,18 @@ import { SlidersHorizontal } from 'lucide-react';
 import { fecha, filtrarIncidencias } from '../utilidades/formato';
 import { Insignia } from './Estado';
 
-export function TablaIncidencias({ incidencias = [], buscar = '', estado = 'Todos', prefijo, sinEnlace = false }) {
+function tieneConfianzaBaja(incidencia, umbral) {
+  return Number.isFinite(umbral) && typeof incidencia.confianza === 'number' && incidencia.confianza * 100 < umbral;
+}
+
+export function TablaIncidencias({ incidencias = [], buscar = '', estado = 'Todos', prefijo, sinEnlace = false, umbralConfianza }) {
   const filas = filtrarIncidencias(incidencias, buscar, estado);
   if (!filas.length) return <div className="estado-panel">No hay incidencias que coincidan con los filtros.</div>;
   return <div className="tarjeta tabla-contenedor"><table>
     <thead><tr><th>Código / incidencia</th><th>Ubicación</th><th>Fecha</th><th>Prioridad</th><th>Estado</th><th></th></tr></thead>
     <tbody>{filas.map((incidencia) => <tr key={incidencia.id}>
-      <td><strong>{incidencia.titulo}</strong><small>{incidencia.codigo}</small></td>
+      <td><strong>{incidencia.titulo}</strong><small>{incidencia.codigo}</small>
+        {tieneConfianzaBaja(incidencia, umbralConfianza) && <small className="confianza-baja">Confianza IA {Math.round(incidencia.confianza * 100)}%</small>}</td>
       <td>{incidencia.distrito}<small>{incidencia.direccion}</small></td>
       <td>{fecha(incidencia.fecha)}</td><td>{incidencia.prioridad || 'Pendiente'}</td>
       <td><Insignia estado={incidencia.estado} /></td>

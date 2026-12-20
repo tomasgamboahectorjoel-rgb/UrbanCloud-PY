@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { NuevoReporte, DetalleCiudadano } from '../paginas/Ciudadano';
-import { DetalleOperador } from '../paginas/Operador';
+import { DetalleOperador, ListaOperador } from '../paginas/Operador';
 import { DetalleSupervisor, ListaSupervisor } from '../paginas/Supervisor';
 import { DetalleTecnico, PanelTecnico } from '../paginas/Tecnico';
 
 const servicios = vi.hoisted(() => ({
   catalogos: vi.fn(), crearReporte: vi.fn(), similares: vi.fn(), seguir: vi.fn(),
   detalleCiudadano: vi.fn(), solicitarRevision: vi.fn(),
-  detalleOperador: vi.fn(), revisar: vi.fn(), resolverRevision: vi.fn(),
+  detalleOperador: vi.fn(), bandejaOperador: vi.fn(), revisar: vi.fn(), resolverRevision: vi.fn(),
   detalleSupervisor: vi.fn(), casosSupervisor: vi.fn(), asignar: vi.fn(), cerrar: vi.fn(), devolver: vi.fn(),
   detalleTecnico: vi.fn(), actualizarTarea: vi.fn(), historialTecnico: vi.fn(), resumen: vi.fn(),
 }));
@@ -162,6 +162,65 @@ describe('flujo visual conectado', () => {
     rechazarSolicitud(new Error('No pudimos analizar el reporte en este momento. Inténtalo nuevamente.'));
     await screen.findByText('No pudimos analizar el reporte en este momento. Inténtalo nuevamente.');
     expect(screen.getByRole('button', { name: 'Analizar y enviar' }).disabled).toBe(false);
+  });
+
+  it('avisa al elegir una fotografía que pesa más de 3 MiB y no activa el envío', async () => {
+    montar('/ciudadano/nuevo', <NuevoReporte />);
+    await screen.findByText('Datos de la incidencia');
+    const pesada = new File(['x'], 'grande.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(pesada, 'size', { value: 4 * 1024 * 1024 + 200 * 1024 });
+    fireEvent.change(screen.getByLabelText(/Fotografía/), { target: { files: [pesada] } });
+    expect(screen.getByText('La fotografía pesa 4,2 MiB y el máximo permitido es 3,0 MiB. Elige una más liviana.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Analizar y enviar' }).disabled).toBe(true);
+  });
+
+  it('avisa al elegir una fotografía que no es JPG ni PNG', async () => {
+    montar('/ciudadano/nuevo', <NuevoReporte />);
+    await screen.findByText('Datos de la incidencia');
+    const gif = new File(['x'], 'animada.gif', { type: 'image/gif' });
+    fireEvent.change(screen.getByLabelText(/Fotografía/), { target: { files: [gif] } });
+    expect(screen.getByText('Usa una fotografía en formato JPG o PNG.')).toBeTruthy();
+  });
+
+  it('resalta en rojo la confianza de la IA cuando queda por debajo del umbral del administrador', async () => {
+    servicios.resumen.mockResolvedValue({ umbral_ia: 70 });
+    servicios.detalleOperador.mockResolvedValue({
+      ...incidencia, analisis_ia: [{ categoria_sugerida: 'Limpieza', prioridad_sugerida: 'Media',
+        area_sugerida: 'Servicios ambientales', confianza: 0.6 }],
+    });
+    montar('/operador/incidencias/:id', <DetalleOperador />);
+    const valor = await screen.findByText('60%');
+    await waitFor(() => expect(valor.className).toBe('confianza-baja'));
+  });
+
+  it('marca en la bandeja del operador las incidencias con confianza bajo el umbral', async () => {
+    const fila = (id, codigo, confianza) => ({ id, codigo, titulo: `Reporte ${codigo}`, distrito: 'Nuevo Chimbote',
+      direccion: 'Av. Principal', fecha: '2026-12-19T10:00:00', prioridad: 'Media', estado: 'En revisión', confianza });
+    servicios.resumen.mockResolvedValue({ umbral_ia: 70 });
+    servicios.bandejaOperador.mockResolvedValue({ data: [fila('a', 'URB-1', 0.5), fila('b', 'URB-2', 0.95), fila('c', 'URB-3', null)],
+      current_page: 1, last_page: 1, total: 3 });
+    montar('/operador/bandeja', <ListaOperador />);
+    await screen.findByText('Reporte URB-1');
+    expect(await screen.findByText('Confianza IA 50%')).toBeTruthy();
+    expect(screen.queryByText('Confianza IA 95%')).toBeNull();
+    expect(document.querySelectorAll('.confianza-baja').length).toBe(1);
+  });
+
+  it('no marca la bandeja del operador mientras no se conoce el umbral', async () => {
+    servicios.bandejaOperador.mockResolvedValue({ data: [{ id: 'a', codigo: 'URB-1', titulo: 'Reporte URB-1', distrito: 'Nuevo Chimbote',
+      direccion: 'Av. Principal', fecha: '2026-12-19T10:00:00', prioridad: 'Media', estado: 'En revisión', confianza: 0.1 }],
+    current_page: 1, last_page: 1, total: 1 });
+    montar('/operador/bandeja', <ListaOperador />);
+    await screen.findByText('Reporte URB-1');
+    expect(document.querySelectorAll('.confianza-baja').length).toBe(0);
+  });
+
+  it('no resalta la confianza de la IA cuando alcanza el umbral', async () => {
+    servicios.resumen.mockResolvedValue({ umbral_ia: 70 });
+    montar('/operador/incidencias/:id', <DetalleOperador />);
+    const valor = await screen.findByText('92%');
+    await waitFor(() => expect(servicios.resumen).toHaveBeenCalled());
+    expect(valor.className).toBe('');
   });
 
   it('permite confirmar clasificación y resolver una revisión solicitada', async () => {

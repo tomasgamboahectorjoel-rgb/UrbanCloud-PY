@@ -17,6 +17,7 @@ export function PanelOperador() {
       <TarjetasResumen elementos={[
         ['Abiertas', datos?.abiertas, 'En curso'], ['Por revisar', datos?.pendientes, 'Incluye solicitudes de revisión'],
         ['Prioridad alta', datos?.prioridad_alta, 'Requieren atención'], ['Cerradas', datos?.cerradas, 'Finalizadas'],
+        ['Confianza baja', datos?.confianza_baja, `En revisión, bajo el umbral de ${datos?.umbral_ia ?? 0}%`],
       ]} />
       <div className="distribucion"><section className="tarjeta padding"><h2>Qué revisar primero</h2>
         <p className="descripcion">Hay {datos?.pendientes || 0} casos esperando una decisión del Operador.</p>
@@ -38,6 +39,7 @@ export function ListaOperador({ tipo = 'bandeja' }) {
     ? servicioDatos.todasOperador(aplicados, pagina) : servicioDatos.bandejaOperador(pagina),
   [tipo, pagina, JSON.stringify(aplicados)]);
   const { datos: catalogos } = usarDatos(servicioDatos.catalogos, []);
+  const { datos: panel } = usarDatos(servicioDatos.resumen, []);
   const titulos = { bandeja: 'Bandeja de revisión', todos: 'Todos los incidentes', alertas: 'Alertas' };
   return <><Encabezado seccion="OPERADOR" titulo={titulos[tipo]} />
     {tipo === 'todos' && <FiltrosIncidencias buscar={buscar} alBuscar={establecerBuscar} estado={estado} alEstado={establecerEstado}
@@ -49,7 +51,7 @@ export function ListaOperador({ tipo = 'bandeja' }) {
       alFiltrar={() => { establecerPagina(1); establecerAplicados({ ...(buscar.trim() && { buscar: buscar.trim() }),
         ...(estado !== 'Todos' && { estado }), ...(area && { area_id: area }), ...(prioridad && { prioridad_id: prioridad }) }); }} />}
     <Estado cargando={cargando} error={error} alReintentar={recargar}>
-      <TablaIncidencias incidencias={datos?.data || []} prefijo="/operador/incidencias" />
+      <TablaIncidencias incidencias={datos?.data || []} prefijo="/operador/incidencias" umbralConfianza={Number(panel?.umbral_ia)} />
       <Paginacion datos={datos} alCambiar={establecerPagina} />
     </Estado></>;
 }
@@ -111,6 +113,8 @@ export function DetalleOperador() {
   const navegar = useNavigate();
   const { datos, cargando, error, recargar } = usarDatos(() => servicioDatos.detalleOperador(id), [id]);
   const { datos: catalogos, cargando: cargandoCatalogos } = usarDatos(servicioDatos.catalogos, []);
+  const { datos: panel } = usarDatos(servicioDatos.resumen, []);
+  const umbral = Number(panel?.umbral_ia);
   const [mensaje, establecerMensaje] = useState('');
   useEffect(() => { establecerMensaje(''); }, [id]);
   function completar() { establecerMensaje('Decisión registrada.'); recargar(); }
@@ -125,7 +129,8 @@ export function DetalleOperador() {
           {datos?.analisis_ia?.map((analisis, indice) => <div key={indice} className="datos-grid">
             {[['Categoría', analisis.categoria_sugerida], ['Prioridad', analisis.prioridad_sugerida],
               ['Área', analisis.area_sugerida], ['Confianza', `${Math.round(Number(analisis.confianza) * 100)}%`]]
-              .map(([titulo, valor]) => <div className="dato" key={titulo}><small>{titulo}</small><strong>{valor}</strong></div>)}
+              .map(([titulo, valor]) => <div className="dato" key={titulo}><small>{titulo}</small>
+                <strong className={titulo === 'Confianza' && Number.isFinite(umbral) && Number(analisis.confianza) * 100 < umbral ? 'confianza-baja' : undefined}>{valor}</strong></div>)}
           </div>)}</section>
           {datos?.estado === 'En revisión' && catalogos && <FormularioRevision incidencia={datos} catalogos={catalogos} alCompletar={completar} />}
           {datos?.estado === 'Revisión solicitada' && <ResolverRevision incidencia={datos} alCompletar={completar} />}

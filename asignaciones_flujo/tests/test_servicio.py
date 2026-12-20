@@ -14,7 +14,7 @@ from app.configuracion.ajustes import ajustes
 from app.configuracion.base import Base, sesion_bd
 from app.main import app
 from app.modelos.dominio import (
-    Area, AsignacionIncidencia, Categoria, ConfiguracionSistema, Distrito,
+    AnalisisIA, Area, AsignacionIncidencia, Categoria, ConfiguracionSistema, Distrito,
     EstadoIncidencia, EvidenciaIncidencia, HistorialEstadoIncidencia,
     Incidencia, Prioridad, Rol, SesionRenovacion, Usuario, ahora,
 )
@@ -118,6 +118,31 @@ def test_consultas_y_permiso_por_recurso(entorno):
     # El servicio lector no publica los comandos de asignación.
     assert client.post(f"/supervision/incidencias/{iid}/asignar", headers=operator_headers,
                        json={"tecnico_id": users["tecnico2"]}).status_code == 404
+
+
+def test_listas_del_operador_devuelven_la_confianza_de_la_ia_y_las_demas_no(entorno):
+    client, fabrica, users, sessions, _ = entorno
+    with fabrica() as db:
+        con_ia = Incidencia(codigo="IA-CONFIANZA", ciudadano_id=users["ana"], titulo="Parque con basura",
+                            descripcion="Basura acumulada.", categoria_id=1, prioridad_id=1, area_id=1,
+                            estado_id=1, distrito_id=1, direccion="Av. Principal")
+        sin_ia = Incidencia(codigo="IA-SIN-ANALISIS", ciudadano_id=users["ana"], titulo="Poste apagado",
+                            descripcion="Sin luz.", categoria_id=1, prioridad_id=1, area_id=1,
+                            estado_id=3, distrito_id=1, direccion="Av. Secundaria")
+        db.add_all([con_ia, sin_ia])
+        db.flush()
+        db.add(AnalisisIA(incidencia_id=con_ia.id, categoria_sugerida_id=1, prioridad_sugerida_id=1,
+                          area_sugerida_id=1, confianza=0.5))
+        db.commit()
+    actor(client, "operador", users, sessions)
+    todas = {fila["codigo"]: fila for fila in client.get("/operacion/incidencias/todas").json()["data"]}
+    assert todas["IA-CONFIANZA"]["confianza"] == 0.5
+    assert todas["IA-SIN-ANALISIS"]["confianza"] is None
+    bandeja = {fila["codigo"]: fila for fila in client.get("/operacion/incidencias").json()["data"]}
+    assert bandeja["IA-CONFIANZA"]["confianza"] == 0.5
+    actor(client, "supervisor", users, sessions)
+    for fila in client.get("/supervision/incidencias").json()["data"]:
+        assert "confianza" not in fila
 
 
 def test_detalle_reasignado_distingue_antiguo_asignado_de_tercero(entorno):

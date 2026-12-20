@@ -404,6 +404,10 @@ small,.muted {
   margin-bottom: 18px;
 }
 
+.tarjetas-resumen:has(> :nth-child(5)) {
+  grid-template-columns: repeat(5,minmax(0,1fr));
+}
+
 .cifra {
   padding: 19px 20px;
   position: relative;
@@ -864,6 +868,15 @@ small,.muted {
 .dato strong {
   font-size: 11px;
   overflow-wrap: anywhere;
+}
+
+.dato strong.confianza-baja {
+  color: #c62828;
+}
+
+td small.confianza-baja {
+  color: #c62828;
+  font-weight: 600;
 }
 
 .rejilla-evidencias {
