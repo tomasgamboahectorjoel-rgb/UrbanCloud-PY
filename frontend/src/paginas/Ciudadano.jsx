@@ -10,6 +10,7 @@ import { Paginacion } from '../componentes/Paginacion';
 import { usarDatos } from '../hooks/usarDatos';
 import { servicioDatos } from '../servicios/servicioDatos';
 import { fecha } from '../utilidades/formato';
+import { problemaFotografia } from '../utilidades/fotografia';
 
 export function PanelCiudadano() {
   const { usuario } = usarSesion();
@@ -127,6 +128,19 @@ export function NuevoReporte() {
     } catch (fallo) { establecerMensaje(fallo.message); }
   }
 
+  function elegirFotografia(evento) {
+    const archivo = evento.target.files?.[0] || null;
+    const problema = problemaFotografia(archivo);
+    if (problema) {
+      evento.target.value = '';
+      establecerFotografia(null);
+      establecerMensaje(problema);
+      return;
+    }
+    establecerMensaje('');
+    establecerFotografia(archivo);
+  }
+
   async function enviar(evento) {
     evento.preventDefault();
     establecerMensaje('');
@@ -166,7 +180,7 @@ export function NuevoReporte() {
             <label className="campo"><span>Dirección o referencia *</span><input required maxLength={255} value={formulario.direccion}
               onChange={(evento) => establecerFormulario({ ...formulario, direccion: evento.target.value })} placeholder="Av. Pacífico, frente al parque" /></label></div>
           <label className="campo"><span>Fotografía *</span><input type="file" required accept="image/jpeg,image/png"
-            onChange={(evento) => establecerFotografia(evento.target.files?.[0] || null)} /><small>JPG o PNG · máximo 3 MiB</small></label>
+            onChange={elegirFotografia} /><small>JPG o PNG · máximo 3 MiB</small></label>
           <div className="campo"><span>Ubicación del incidente en el mapa</span>
             <small>Pulsa el mapa para colocar o mover el pin. Si estás cerca del incidente, puedes usar tu ubicación actual.</small>
             <button type="button" className="btn btn-secondary boton-ubicacion" onClick={usarMiUbicacion} disabled={buscandoUbicacion}>

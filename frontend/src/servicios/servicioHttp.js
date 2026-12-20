@@ -25,6 +25,7 @@ function mensajeError(estado, datos) {
     ? 'Esta tarea fue reasignada. Ya no se encuentra asignada a tu cuenta.'
     : 'No tienes permiso para realizar esta acción.';
   if (estado === 404) return 'No encontramos lo que buscas.';
+  if (estado === 413) return 'El archivo es demasiado grande. Elige una fotografía más liviana.';
   const primero = Object.values(datos?.errors || {})[0];
   const mensaje = primero?.[0] || datos?.mensaje || datos?.message;
   if (typeof mensaje === 'string' && mensaje.startsWith('validation.')) {

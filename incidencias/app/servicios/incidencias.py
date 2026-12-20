@@ -30,8 +30,13 @@ def validar_imagen(contenido: bytes, mime: str, *, webp: bool = False,
     aceptados = {"JPEG": "image/jpeg", "PNG": "image/png"}
     if webp:
         aceptados["WEBP"] = "image/webp"
-    if not contenido or len(contenido) > limite or mime not in aceptados.values():
-        raise HTTPException(422, "La fotografía no tiene un formato o tamaño permitido.")
+    if not contenido:
+        raise HTTPException(422, "La fotografía está vacía. Elige otra.")
+    if len(contenido) > limite:
+        raise HTTPException(422, f"La fotografía pesa más de {limite // (1024 * 1024)} MiB, "
+                                 "que es el máximo permitido. Elige una más liviana.")
+    if mime not in aceptados.values():
+        raise HTTPException(422, "Usa una fotografía en formato " + ("JPG, PNG o WEBP." if webp else "JPG o PNG."))
     try:
         with Image.open(io.BytesIO(contenido)) as imagen:
             formato = imagen.format

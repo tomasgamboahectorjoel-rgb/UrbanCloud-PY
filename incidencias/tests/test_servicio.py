@@ -118,6 +118,39 @@ def test_descripcion_sin_texto_suficiente_no_crea_reporte(entorno, descripcion):
         assert db.scalar(select(func.count()).select_from(Incidencia)) == 0
 
 
+def test_fotografia_de_mas_de_3_mib_se_rechaza_con_aviso_de_peso_y_sin_llamar_a_la_ia(entorno, monkeypatch):
+    client, fabrica, users, sessions, _ = entorno
+    llamadas = []
+    monkeypatch.setattr("app.servicios.incidencias.analizar", lambda *a: llamadas.append(a) or ia_valida())
+    headers = actor(client, "ana", users, sessions)
+    respuesta = client.post(
+        "/incidencias", headers=headers,
+        data={"titulo": "Poste apagado", "descripcion": "Poste sin luz desde anoche.",
+              "distrito_id": "1", "direccion": "Av. Principal"},
+        files={"fotografia": ("grande.jpg", b"\xff\xd8" + b"0" * (3 * 1024 * 1024 + 10), "image/jpeg")},
+    )
+    assert respuesta.status_code == 422
+    assert respuesta.json()["mensaje"] == (
+        "La fotografía pesa más de 3 MiB, que es el máximo permitido. Elige una más liviana."
+    )
+    assert llamadas == []
+    with fabrica() as db:
+        assert db.scalar(select(func.count()).select_from(Incidencia)) == 0
+
+
+def test_fotografia_con_formato_no_permitido_se_rechaza_con_aviso_de_formato(entorno):
+    client, fabrica, users, sessions, _ = entorno
+    headers = actor(client, "ana", users, sessions)
+    respuesta = client.post(
+        "/incidencias", headers=headers,
+        data={"titulo": "Poste apagado", "descripcion": "Poste sin luz desde anoche.",
+              "distrito_id": "1", "direccion": "Av. Principal"},
+        files={"fotografia": ("animada.gif", imagen(), "image/gif")},
+    )
+    assert respuesta.status_code == 422
+    assert respuesta.json()["mensaje"] == "Usa una fotografía en formato JPG o PNG."
+
+
 def test_reasignacion_conflicto_y_actualizacion_del_antiguo_tecnico(entorno, monkeypatch):
     client, fabrica, users, sessions, _ = entorno
     monkeypatch.setattr("app.servicios.incidencias.analizar", ia_valida)
