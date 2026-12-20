@@ -8,6 +8,16 @@ UrbanCloud AI sigue la numeración `vMAYOR.MENOR.PARCHE` con el criterio indicad
 
 Cada versión es una etiqueta anotada de git (`git tag -n`). El formato sigue «Keep a Changelog», en español.
 
+## [2.5.0] - 2026-12-20
+### Agregado
+- Panel «Mi institución» para el administrador: nombre oficial, nombre corto, correo, teléfono y dirección de la institución, con vista previa, validación y registro en auditoría. Está disponible en todos los planes.
+- Botón «?» en la barra superior que abre la vista «Información de la institución» con los datos de contacto, con botón «Volver».
+- Ruta pública `GET /institucion` y rutas del administrador `GET` y `PATCH /administracion/institucion`, publicadas por el gateway.
+- El menú lateral, el texto del mapa y la constancia de pago usan los datos configurados de la institución.
+- Claves `INSTITUCION_*` en la tabla de configuración, creadas por el script de datos iniciales.
+### Cambiado
+- El pie del sistema queda pegado al borde inferior de la pantalla.
+
 ## [2.4.0] - 2026-12-15
 ### Agregado
 - La versión del sistema se muestra en el pie de la portada y del panel interno: «© 2026 UrbanCloud AI · Proyecto académico · v2.4.0».
@@ -82,6 +92,7 @@ Cada versión es una etiqueta anotada de git (`git tag -n`). El formato sigue «
 - Primera versión desplegada: FastAPI y React, Railway y Vercel, Supabase.
 - Resiliencia y diagnóstico de red en el cliente HTTP; sentencias preparadas desactivadas por el pooler de Supabase.
 
+[2.5.0]: https://github.com/tomasgamboahectorjoel-rgb/UrbanCloud-PY/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/tomasgamboahectorjoel-rgb/UrbanCloud-PY/compare/v2.3.1...v2.4.0
 [2.3.1]: https://github.com/tomasgamboahectorjoel-rgb/UrbanCloud-PY/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/tomasgamboahectorjoel-rgb/UrbanCloud-PY/compare/v2.2.0...v2.3.0
