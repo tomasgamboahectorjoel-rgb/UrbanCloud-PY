@@ -37,8 +37,7 @@ Cada versión es una etiqueta anotada de git (`git tag -n`). El formato sigue «
 
 ## [2.2.0] - 2026-12-08
 ### Cambiado
-- La plataforma atiende un solo distrito (Nuevo Chimbote): los planes ya no limitan distritos, la portada y los contactos lo reflejan.
-- Migración de base de datos `08_un_solo_distrito.sql`.
+- Ajustes en los planes, la portada y los contactos de la plataforma: los planes ya no limitan distritos.
 
 ## [2.1.0] - 2026-12-08
 ### Agregado
