@@ -1,6 +1,6 @@
 # Guía de despliegue de UrbanCloud AI
 
-Esta guía entrega la versión de microservicios al responsable de infraestructura. Corresponde a la versión **2.4.0**. El sistema se desplegó en Google Cloud Run (10 servicios) y, para la demostración multicloud, en AWS ECS Express Mode (4 servicios); los scripts, resultados de pruebas y mediciones están en la carpeta de entrega de la Unidad III (`despliegue/`, `pruebas/` y `manuales/`). El monolito histórico no forma parte de esta entrega.
+Esta guía entrega la versión de microservicios al responsable de infraestructura. Corresponde a la versión **2.5.0**. El sistema se desplegó en Google Cloud Run (7 servicios) y en AWS ECS Express Mode (3 servicios); los scripts, resultados de pruebas y mediciones están en la carpeta de entrega de la Unidad III (`despliegue/`, `pruebas/` y `manuales/`). El monolito histórico no forma parte de esta entrega.
 
 ## Arquitectura
 
@@ -118,12 +118,12 @@ Ante fallo, detener despliegue/rolling update y volver al digest de imagen y con
 
 El administrador paga los planes desde **Mi plan**. Suscripciones crea una orden en la API de Orders de Mercado Pago con el precio leído de la tabla `planes`, la persona paga en Mercado Pago y el plan se activa cuando Suscripciones consulta la orden y está aprobada; además, Mercado Pago avisa a `/api/pagos/aviso` (webhook con firma `x-signature`, validada con `MP_WEBHOOK_SECRET`). Para que el aviso llegue hace falta una URL pública con HTTPS (`PUBLIC_FRONTEND_URL`). Antes de activar el cobro hay que ejecutar `08_pagos.sql` y crear los secretos `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`; con `PAGOS_ACTIVOS=false` el cobro queda apagado. El sistema se probó con la credencial de prueba: no se cobra dinero real.
 
-## Estado de esta entrega (16 de diciembre de 2026, versión 2.4.0)
+## Estado de esta entrega (20 de diciembre de 2026, versión 2.5.0)
 
-- **Pruebas automáticas:** 140 pruebas de servicios aprobadas y 3 omitidas (piden PostgreSQL real); 165 de 165 en la interfaz.
-- **Base de datos:** los scripts 01 a 09 se ejecutaron en un PostgreSQL 18 vacío: 29 tablas, 39 claves foráneas y 8 roles.
-- **GCP:** 10 servicios en Cloud Run (`us-west1`) con imágenes en Artifact Registry; `https://urbancloudai.online/api/health` respondió 200 con la versión 2.4.0. Se enciende para pruebas y se apaga al terminar.
-- **AWS:** Suscripciones, Notificaciones, Auditoría y Evidencias en ECS Express Mode (`us-east-2`) probados el 8 de diciembre (pruebas 21 de 21 y 11 de 11) y apagados.
-- **Pruebas contra la nube:** 27 de 27 casos de error de la API y un recorrido por los cinco roles de 39 comprobaciones, correctos el 16 de diciembre.
+- **Pruebas automáticas:** 156 pruebas de servicios aprobadas y 3 omitidas (piden PostgreSQL real); 178 de 178 en la interfaz.
+- **Base de datos:** los scripts 01 a 08 se ejecutaron en un PostgreSQL 18 vacío: 29 tablas, 39 claves foráneas y 8 roles. El script 03 crea también las cinco claves `INSTITUCION_*` del panel «Mi institución».
+- **GCP:** 7 servicios en Cloud Run (`us-west1`: interfaz, gateway, identidad, catálogos, incidencias, flujo y suscripciones) con imágenes en Artifact Registry; `https://urbancloudai.online/api/health` responde 200 con la versión 2.5.0. Permanece encendido hasta la calificación.
+- **AWS:** Notificaciones, Auditoría y Evidencias en ECS Express Mode (`us-east-2`), con imágenes construidas con CodeBuild y secretos cargados en AWS Secrets Manager. Permanecen encendidos hasta la calificación.
+- **Pruebas contra la nube:** 27 de 27 casos de error de la API y un recorrido por los cinco roles de 39 comprobaciones, correctos el 16 de diciembre; el recorrido entre las dos nubes (registro de una incidencia con foto y lectura de su evidencia) pasó 10 de 10 el 19 de diciembre.
 - **Pendiente o no probado:** `compose.yaml` no se validó con Docker en el equipo de desarrollo; los eventos asíncronos (`EVENTOS_ASINCRONOS=true`) no están activados; el correo real con Resend desde el despliegue final no se probó con una dirección real; el pago usa credencial de prueba.
 - La integración a `main` requiere revisión de Pull Request; no hacer merge automático.

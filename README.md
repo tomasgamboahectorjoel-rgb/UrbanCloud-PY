@@ -22,7 +22,7 @@ Abre `http://127.0.0.1:5173`. El arranque usa los roles SQL individuales; `backe
 
 ## Nube
 
-La versión 2.4.0 se desplegó en Google Cloud Run (10 servicios, `us-west1`) y, en parte, en AWS ECS Express Mode (Suscripciones, Notificaciones, Auditoría y Evidencias). Los scripts de construcción y despliegue, los diagramas, los manuales y los resultados de pruebas están en la carpeta de entrega de la Unidad III.
+La versión 2.5.0 se desplegó en Google Cloud Run (7 servicios, `us-west1`) y en AWS ECS Express Mode (Notificaciones, Auditoría y Evidencias). Los scripts de construcción y despliegue, los diagramas, los manuales y los resultados de pruebas están en la carpeta de entrega de la Unidad III.
 
 ## Versiones
 
