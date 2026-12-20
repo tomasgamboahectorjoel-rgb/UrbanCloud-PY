@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
+import { usarInstitucion } from '../contexto/Institucion';
 
 const centro = [-9.087, -78.578];
 
 export function Mapa({ latitud, longitud, alCambiar, altura = 280, posicionSolicitada = null }) {
+  const { institucion } = usarInstitucion();
   const contenedor = useRef(null);
   const mapa = useRef(null);
   const marcador = useRef(null);
@@ -48,5 +50,5 @@ export function Mapa({ latitud, longitud, alCambiar, altura = 280, posicionSolic
       .addTo(mapa.current);
   }, [posicionSolicitada]);
 
-  return <div className="mapa" ref={contenedor} style={{ height: altura }} aria-label="Mapa de Nuevo Chimbote" />;
+  return <div className="mapa" ref={contenedor} style={{ height: altura }} aria-label={`Mapa de ${institucion.nombre_corto}`} />;
 }

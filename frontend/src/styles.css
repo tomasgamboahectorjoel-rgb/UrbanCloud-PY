@@ -124,6 +124,9 @@ small,.muted {
   color: #9bb8bf;
   font-size: 11px;
   margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .titulo-menu {
@@ -213,6 +216,9 @@ small,.muted {
 
 .principal {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
 }
 
 .barra-superior {
@@ -275,12 +281,14 @@ small,.muted {
 
 .contenido {
   max-width: 1430px;
-  margin: auto;
-  padding: 31px clamp(20px,3.3vw,50px) 70px;
+  width: 100%;
+  margin: 0 auto;
+  flex: 1 0 auto;
+  padding: 31px clamp(20px,3.3vw,50px) 40px;
 }
 
 .pie-sistema {
-  padding: 0 clamp(20px,3.3vw,50px) 28px;
+  padding: 14px clamp(20px,3.3vw,50px) 18px;
   text-align: center;
   color: var(--muted);
   font-size: 13px;
@@ -2645,4 +2653,82 @@ a.enlace-tabla:hover {
     font-size: 8.5pt;
     color: var(--muted);
   }
+}
+
+/* Mi institución */
+.formulario-dos .campo { align-content: start; }
+.descripcion-seccion { margin: -4px 0 14px; color: #607285; font-size: 12px; line-height: 1.5; }
+.previa-bloque { border: 1px solid #dbe6e8; border-radius: 12px; padding: 12px 14px; margin-top: 12px; font-size: 12px; line-height: 1.5; }
+.previa-bloque > small { display: block; margin-bottom: 6px; color: #607285; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.previa-bloque p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.previa-menu { display: grid; gap: 2px; background: #10283b; border-radius: 10px; padding: 12px 14px; color: #fff; }
+.previa-menu span { color: #9bb8bf; font-size: 11px; }
+
+.institucion-cabecera {
+  min-height: 0;
+  padding: 30px 34px;
+  margin-bottom: 18px;
+}
+
+.institucion-cabecera h2 {
+  margin: 8px 0 10px;
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.institucion-cabecera p {
+  margin: 0;
+  max-width: 560px;
+  color: #dbe6ff;
+}
+
+.institucion-rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.institucion-dato {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 24px;
+}
+
+.institucion-dato small {
+  display: block;
+  margin-bottom: 4px;
+  color: #607285;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.institucion-dato strong,
+.institucion-dato a {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+  color: #10283b;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.institucion-dato a:hover,
+.institucion-dato a:focus-visible {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+.institucion-icono {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: #eaf1ff;
+  color: var(--blue);
+  display: grid;
+  place-items: center;
+  flex: none;
 }

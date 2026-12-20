@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { KeyRound, Plus, SlidersHorizontal, UserCheck, UserX } from 'lucide-react';
 import { Aviso, Encabezado, Estado, TarjetasResumen } from '../componentes/Estado';
 import { Paginacion } from '../componentes/Paginacion';
+import { INSTITUCION_INICIAL, usarInstitucion } from '../contexto/Institucion';
 import { usarDatos } from '../hooks/usarDatos';
 import { servicioDatos } from '../servicios/servicioDatos';
 import { fecha } from '../utilidades/formato';
@@ -233,5 +234,93 @@ function AuditoriaDisponible({ funciones }) {
           <td>{item.responsable || 'Sistema'}</td><td>{item.incidencia || '—'}</td>
           <td><small>{item.detalle ? JSON.stringify(item.detalle) : '—'}</small></td></tr>)}</tbody></table></div>
       <Paginacion datos={datos} alCambiar={establecerPagina} />
+    </Estado></>;
+}
+
+const SECCIONES_INSTITUCION = [
+  ['Identidad', 'Cómo se llama la institución dentro de la plataforma.', [
+    ['nombre', 'Nombre oficial', { requerido: true, minimo: 3, maximo: 120, ayuda: 'Aparece en las constancias de pago.' }],
+    ['nombre_corto', 'Nombre corto', { requerido: true, minimo: 2, maximo: 60, ayuda: 'Aparece en el menú lateral y en el mapa.' }],
+  ]],
+  ['Contacto', 'Los datos que ven las personas ciudadanas en el botón «?» de la barra superior.', [
+    ['correo', 'Correo de contacto', { requerido: true, tipo: 'email', maximo: 120 }],
+    ['telefono', 'Teléfono', { maximo: 40 }],
+    ['direccion', 'Dirección de atención', { maximo: 160 }],
+  ]],
+];
+
+function CampoInstitucion({ nombre, etiqueta, opciones, valor, alCambiar }) {
+  const { requerido, minimo, maximo, tipo = 'text', ayuda, largo } = opciones;
+  const id = `institucion-${nombre}`;
+  const comunes = { id, value: valor, required: requerido, minLength: minimo, maxLength: maximo,
+    'aria-describedby': ayuda ? `${id}-ayuda` : undefined,
+    onChange: (evento) => alCambiar(nombre, evento.target.value) };
+  return <div className="campo"><label htmlFor={id}><span>{etiqueta}</span></label>
+    {largo ? <textarea rows={3} {...comunes} /> : <input type={tipo} {...comunes} />}
+    {ayuda && <small id={`${id}-ayuda`}>{ayuda}</small>}</div>;
+}
+
+function VistaPreviaInstitucion({ datos }) {
+  const contacto = [datos.telefono && `Tel. ${datos.telefono}`, datos.direccion].filter(Boolean).join(' · ');
+  return <section className="tarjeta padding" aria-label="Vista previa">
+    <h2>Vista previa</h2>
+    <div className="previa-bloque"><small>Menú lateral</small>
+      <div className="previa-menu"><strong>UrbanCloud <b>AI</b></strong><span>{datos.nombre_corto || '—'}</span></div></div>
+    <div className="previa-bloque"><small>Botón «?» de la barra superior</small>
+      <p><strong>Información de la institución</strong></p>
+      <p>{datos.nombre}</p>
+      {contacto && <p>{contacto}</p>}
+      <p>{datos.correo}</p></div>
+    <div className="previa-bloque"><small>Constancia de pago</small>
+      <p><strong>Institución:</strong> {datos.nombre}</p></div>
+  </section>;
+}
+
+/** «Mi institución»: el administrador corrige los datos que la plataforma muestra de su institución. */
+export function InstitucionAdministrador() {
+  const { establecer } = usarInstitucion();
+  const [habilitando, establecerHabilitando] = useState(false);
+  const { datos, cargando, error, recargar } = usarDatos(
+    () => conHabilitacion(servicioDatos.institucion, establecerHabilitando), []);
+  const [valores, establecerValores] = useState(null);
+  const [mensaje, establecerMensaje] = useState('');
+  const [guardando, establecerGuardando] = useState(false);
+  const base = valores || { ...INSTITUCION_INICIAL, ...datos };
+  const cambiar = (campo, valor) => establecerValores({ ...base, [campo]: valor });
+
+  async function guardar(evento) {
+    evento.preventDefault();
+    establecerGuardando(true);
+    try {
+      const guardado = await servicioDatos.guardarInstitucion(base);
+      establecer(guardado);
+      establecerValores(null);
+      establecerMensaje('Datos de la institución guardados.');
+      recargar();
+    } catch (fallo) { establecerMensaje(fallo.message); }
+    finally { establecerGuardando(false); }
+  }
+
+  return <><Encabezado seccion="ADMINISTRADOR" titulo="Mi institución"
+    descripcion="Los datos de tu institución que la plataforma muestra a la ciudadanía." />
+    <Aviso mensaje={mensaje} />
+    <Estado cargando={cargando} error={error} alReintentar={recargar} habilitando={habilitando}>
+      <div className="distribucion">
+        <form className="formulario" onSubmit={guardar}>
+          {SECCIONES_INSTITUCION.map(([titulo, descripcion, campos]) =>
+            <section className="tarjeta padding" key={titulo}>
+              <h2>{titulo}</h2><p className="descripcion-seccion">{descripcion}</p>
+              <div className="formulario-dos">{campos.map(([campo, etiqueta, opciones]) =>
+                <CampoInstitucion key={campo} nombre={campo} etiqueta={etiqueta} opciones={opciones}
+                  valor={base[campo] ?? ''} alCambiar={cambiar} />)}</div>
+            </section>)}
+          <div className="acciones-encabezado">
+            <button className="btn btn-primary" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+            <button type="button" className="btn btn-secondary" disabled={!valores}
+              onClick={() => establecerValores(null)}>Descartar cambios</button>
+          </div>
+        </form>
+        <VistaPreviaInstitucion datos={base} />
+      </div>
     </Estado></>;
 }

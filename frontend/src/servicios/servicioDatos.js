@@ -2,6 +2,8 @@ import { servicioHttp } from './servicioHttp';
 
 export const servicioDatos = {
   catalogos: () => servicioHttp.obtener('/catalogos'),
+  institucion: () => servicioHttp.obtener('/administracion/institucion'),
+  guardarInstitucion: (datos) => servicioHttp.cambiar('/administracion/institucion', datos),
   resumen: () => servicioHttp.obtener('/panel/resumen'),
   notificaciones: (pagina = 1) => servicioHttp.obtener(`/notificaciones?page=${pagina}`),
   leerTodas: () => servicioHttp.cambiar('/notificaciones/leer-todas', {}),

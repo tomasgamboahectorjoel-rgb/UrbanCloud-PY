@@ -4,6 +4,7 @@ import { ArrowLeft, CircleCheck, CreditCard, Printer, Smartphone, Wallet } from 
 import { Estado } from '../componentes/Estado';
 import { LogoMarca } from '../componentes/LogoMarca';
 import { usarDatos } from '../hooks/usarDatos';
+import { usarInstitucion } from '../contexto/Institucion';
 import { servicioDatos } from '../servicios/servicioDatos';
 import { fecha } from './Planes';
 
@@ -55,7 +56,7 @@ const NOTA = 'Documento informativo: no reemplaza a la boleta ni a la factura.';
  * En pantalla: una sola tarjeta. A la izquierda el resultado y la vigencia; a la derecha los datos,
  * sin repetir el logo (ya está en el menú y en la barra) ni los mismos datos dos veces.
  */
-function Vista({ datos }) {
+function Vista({ datos, institucion }) {
   const Icono = datos.medio?.Icono;
   return <article className="tarjeta constancia-pantalla" aria-label={`Constancia ${datos.numero}`}>
     <section className="constancia-total">
@@ -70,6 +71,7 @@ function Vista({ datos }) {
       <h2>Detalles del pago</h2>
       <dl>
         <Dato nombre="N.º de constancia">{datos.numero}</Dato>
+        <Dato nombre="Institución">{institucion.nombre}</Dato>
         <Dato nombre="Plan">{datos.plan} · Suscripción {datos.periodo.toLowerCase()}</Dato>
         {datos.medio && <Dato nombre="Medio de pago">
           <Icono size={16} aria-hidden="true" />{datos.medio.nombre}</Dato>}
@@ -82,7 +84,7 @@ function Vista({ datos }) {
 }
 
 /** Solo al imprimir o guardar como PDF: un documento a la medida de una hoja A4. */
-function HojaImpresa({ datos }) {
+function HojaImpresa({ datos, institucion }) {
   return <div className="hoja-impresa">
     <div className="hoja-cabecera">
       <div className="hoja-marca"><LogoMarca />
@@ -97,6 +99,7 @@ function HojaImpresa({ datos }) {
         <p>UrbanCloud AI deja constancia de que recibió el pago que se detalla a continuación.</p>
       </div>
       <div className="hoja-datos"><h2>Datos del pago</h2><dl>
+        <Dato nombre="Institución">{institucion.nombre}</Dato>
         <Dato nombre="Fecha y hora">{datos.cuando}</Dato>
         {datos.medio && <Dato nombre="Medio de pago">{datos.medio.nombre}</Dato>}
         <Dato nombre="Procesado por">{PROVEEDOR}</Dato>
@@ -121,6 +124,7 @@ function HojaImpresa({ datos }) {
 /** Constancia de un pago aprobado, dentro de la aplicación y con vuelta a «Mi plan». */
 export function PaginaConstancia() {
   const { id } = useParams();
+  const { institucion } = usarInstitucion();
   const { datos: historial, cargando, error, recargar } = usarDatos(servicioDatos.pagos, []);
   const pago = historial?.pagos?.find((item) => item.id === id && item.estado === 'APROBADO');
   const nombre = pago && numeroDeConstancia(pago);
@@ -148,8 +152,8 @@ export function PaginaConstancia() {
       {datos ? <>
         {/* Sin margen de página el navegador no añade fecha ni dirección al PDF. Solo en esta vista. */}
         <style>{'@page { size: A4; margin: 0; }'}</style>
-        <Vista datos={datos} />
-        <HojaImpresa datos={datos} />
+        <Vista datos={datos} institucion={institucion} />
+        <HojaImpresa datos={datos} institucion={institucion} />
       </> : <div className="estado-panel">No encontramos esa constancia.</div>}
     </Estado>
   </div>;

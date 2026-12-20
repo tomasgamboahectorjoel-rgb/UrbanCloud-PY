@@ -7,8 +7,9 @@ import { PanelCiudadano, NuevoReporte, ListaCiudadano, DetalleCiudadano } from '
 import { PanelOperador, ListaOperador, DetalleOperador } from './paginas/Operador';
 import { PanelSupervisor, ListaSupervisor, EquipoSupervisor, DetalleSupervisor } from './paginas/Supervisor';
 import { PanelTecnico, DetalleTecnico } from './paginas/Tecnico';
-import { PanelAdministrador, UsuariosAdministrador, ConfiguracionAdministrador, AuditoriaAdministrador } from './paginas/Administrador';
+import { PanelAdministrador, UsuariosAdministrador, ConfiguracionAdministrador, InstitucionAdministrador, AuditoriaAdministrador } from './paginas/Administrador';
 import { PaginaNotificaciones } from './paginas/Notificaciones';
+import { InformacionInstitucion } from './paginas/InformacionInstitucion';
 import { ElegirPlan, MiPlan } from './paginas/Planes';
 import { PaginaConstancia } from './paginas/Constancia';
 import { MiCuenta, OlvideClave, RestablecerClave, VerificarCorreo } from './paginas/Cuenta';
@@ -50,6 +51,7 @@ export function Aplicacion() {
     </Route>
     <Route element={<RutaProtegida><Marco /></RutaProtegida>}>
       <Route path="/notificaciones" element={<PaginaNotificaciones />} />
+      <Route path="/institucion" element={<InformacionInstitucion />} />
       <Route path="/cuenta" element={<RutaProtegida roles={['Ciudadano', 'Administrador']}><MiCuenta /></RutaProtegida>} />
       <Route path="/ciudadano" element={<RutaProtegida roles={['Ciudadano']}><PanelCiudadano /></RutaProtegida>} />
       <Route path="/ciudadano/nuevo" element={<RutaProtegida roles={['Ciudadano']}><NuevoReporte /></RutaProtegida>} />
@@ -74,6 +76,7 @@ export function Aplicacion() {
       <Route path="/administrador" element={<RutaProtegida roles={['Administrador']}><PanelAdministrador /></RutaProtegida>} />
       <Route path="/administrador/usuarios" element={<RutaProtegida roles={['Administrador']}><UsuariosAdministrador /></RutaProtegida>} />
       <Route path="/administrador/configuracion" element={<RutaProtegida roles={['Administrador']}><ConfiguracionAdministrador /></RutaProtegida>} />
+      <Route path="/administrador/institucion" element={<RutaProtegida roles={['Administrador']}><InstitucionAdministrador /></RutaProtegida>} />
       <Route path="/administrador/plan" element={<RutaProtegida roles={['Administrador']}><MiPlan /></RutaProtegida>} />
       <Route path="/administrador/plan/elegir" element={<RutaProtegida roles={['Administrador']}><ElegirPlan /></RutaProtegida>} />
       <Route path="/administrador/plan/constancia/:id" element={<RutaProtegida roles={['Administrador']}><PaginaConstancia /></RutaProtegida>} />

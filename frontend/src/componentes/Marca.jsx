@@ -1,3 +1,4 @@
+import { usarInstitucion } from '../contexto/Institucion';
 import { LogoMarca } from './LogoMarca';
 
 export function IconoMarca({ compacto = false }) {
@@ -9,12 +10,13 @@ export function IconoMarca({ compacto = false }) {
 }
 
 export function Marca() {
+  const { institucion } = usarInstitucion();
   return (
     <>
       <IconoMarca />
       <span className="marca-texto">
         <strong>UrbanCloud <b>AI</b></strong>
-        <small>Ciudad mejor conectada</small>
+        <small title={institucion.nombre}>{institucion.nombre_corto}</small>
       </span>
     </>
   );

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import {
-  ArrowRightLeft, Bell, CirclePlus, ClipboardList, CreditCard, FileSearch, History,
+  ArrowRightLeft, Bell, Building2, CircleHelp, CirclePlus, ClipboardList, CreditCard, FileSearch, History,
   House, LayoutDashboard, List, ListChecks, LogOut, Settings, KeyRound,
   TriangleAlert, Users,
 } from 'lucide-react';
@@ -44,6 +44,7 @@ const menus = {
     ['/administrador', 'Administración', LayoutDashboard],
     ['/administrador/usuarios', 'Usuarios y roles', Users],
     ['/administrador/configuracion', 'Configuración', Settings],
+    ['/administrador/institucion', 'Mi institución', Building2],
     ['/administrador/auditoria', 'Auditoría', FileSearch],
     ['/administrador/plan', 'Mi plan', CreditCard],
     ['/cuenta', 'Mi cuenta', KeyRound],
@@ -84,7 +85,9 @@ export function Marco() {
       <header className="barra-superior">
         <div className="membrete"><IconoMarca compacto /><span>UrbanCloud AI</span>
           <span className="membrete-separador">/</span><strong>{usuario.rol}</strong></div>
-        <div className="barra-acciones"><NavLink to="/notificaciones" className="boton-icono" aria-label={`Notificaciones: ${contador} sin leer`}>
+        <div className="barra-acciones"><NavLink to="/institucion" className="boton-icono" aria-label="Información de la institución" title="Información de la institución">
+          <CircleHelp size={19} strokeWidth={2} aria-hidden="true" /></NavLink>
+          <NavLink to="/notificaciones" className="boton-icono" aria-label={`Notificaciones: ${contador} sin leer`}>
           <Bell size={19} strokeWidth={2} aria-hidden="true" />{contador > 0 && <i aria-hidden="true" />}</NavLink>
           <button type="button" className="btn btn-salir" onClick={cerrarSesion}>
             <LogOut size={17} aria-hidden="true" />Cerrar sesión</button></div>
