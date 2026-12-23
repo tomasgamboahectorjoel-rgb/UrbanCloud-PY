@@ -11,6 +11,12 @@ Cada versión es una etiqueta anotada de git (`git tag -n`). El formato sigue «
 ## [Sin publicar]
 ### Cambiado
 - Pagos: la orden que Suscripciones envía a Mercado Pago incluye ahora el correo, el nombre y el apellido de quien paga, el nombre del comercio en el resumen de la tarjeta («URBANCLOUD AI») y, en cada ítem, su código, su descripción y su categoría. Si Mercado Pago rechaza esos campos (error 400 o 422), la orden se repite con el cuerpo mínimo.
+- La portada pública (`/`) presenta UrbanCloud AI a la institución que lo contrata: beneficios, cómo funciona, la IA con revisión humana, planes y contacto. El ciudadano se registra desde «Probar como ciudadano» o «Crear una cuenta ciudadana», y los diálogos de ingreso y registro se abren encima de la portada.
+- Los planes anuales no llevan descuento: el precio anual equivale a doce mensualidades (Municipal S/ 2 388 e Integral S/ 4 188). Se actualizó `base_datos/sql/08_pagos.sql`.
+- El README describe los componentes, los requisitos y el arranque con Docker Compose.
+
+### Eliminado
+- `base_datos/LEEME.md`: el orden de los scripts SQL queda descrito en el README.
 
 ### Agregado
 - Variable opcional `MP_CORREO_COMPRADOR` en Suscripciones: con credenciales de prueba, envía a Mercado Pago el correo de un comprador de prueba en lugar del de quien paga. Con credenciales de producción se deja vacía.
