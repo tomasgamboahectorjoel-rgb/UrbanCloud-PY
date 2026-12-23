@@ -28,5 +28,3 @@
 
 /notificaciones/openapi.json
 
-# Valores reales por entorno: nunca se suben (solo los .example)
-config/entornos/*.env
