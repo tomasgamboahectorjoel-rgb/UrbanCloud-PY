@@ -110,8 +110,8 @@ def _motor(plan_inicial=1):
     with motor.begin() as db:
         db.execute(planes.insert(), [
             _plan(1, "basico", "Básico", 0, 0, 8),
-            _plan(2, "municipal", "Municipal", 199, 1990, 25),
-            _plan(3, "integral", "Integral", 349, 3490, 80)])
+            _plan(2, "municipal", "Municipal", 199, 2388, 25),
+            _plan(3, "integral", "Integral", 349, 4188, 80)])
         db.execute(suscripcion.insert().values(id=1, plan_id=plan_inicial))
     return motor
 
@@ -154,7 +154,7 @@ def filas(motor, tabla):
         return db.execute(select(tabla)).mappings().all()
 
 
-@pytest.mark.parametrize(("periodo", "monto"), [("mensual", 199), ("anual", 1990)])
+@pytest.mark.parametrize(("periodo", "monto"), [("mensual", 199), ("anual", 2388)])
 def test_el_monto_sale_de_la_base(entorno, periodo, monto):
     cliente, motor, falsa = entorno
     respuesta = cliente.post("/suscripcion/pagos", headers=CSRF,

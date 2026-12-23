@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { AuditoriaAdministrador, ConfiguracionAdministrador } from '../paginas/Administrador';
 import { PaginaConstancia } from '../paginas/Constancia';
-import { ElegirPlan, MiPlan } from '../paginas/Planes';
+import { ElegirPlan, MiPlan, SelectorPeriodo } from '../paginas/Planes';
 
 const servicios = vi.hoisted(() => ({
   planes: vi.fn(), suscripcion: vi.fn(), funciones: vi.fn(), catalogos: vi.fn(),
@@ -18,10 +18,10 @@ const PLANES = [
     orden: 1, nivel_ia: 'basico', limites: { cuentas_internas: 8 },
     funciones: { configuracion: false, auditoria: false, exportar_incidencias: false, exportar_auditoria: false } },
   { codigo: 'municipal', nombre: 'Municipal', descripcion: 'Para la municipalidad.', precio_mensual: 199,
-    precio_anual: 1990, orden: 2, nivel_ia: 'intermedio', limites: { cuentas_internas: 25 },
+    precio_anual: 2388, orden: 2, nivel_ia: 'intermedio', limites: { cuentas_internas: 25 },
     funciones: { configuracion: true, auditoria: true, exportar_incidencias: true, exportar_auditoria: false } },
   { codigo: 'integral', nombre: 'Integral', descripcion: 'Todo incluido.', precio_mensual: 349,
-    precio_anual: 3490, orden: 3, nivel_ia: 'avanzado', limites: { cuentas_internas: 80 },
+    precio_anual: 4188, orden: 3, nivel_ia: 'avanzado', limites: { cuentas_internas: 80 },
     funciones: { configuracion: true, auditoria: true, exportar_incidencias: true, exportar_auditoria: true } },
 ];
 const [BASICO, MUNICIPAL, INTEGRAL] = PLANES;
@@ -88,8 +88,8 @@ it('desde Mejorar plan se elige, se confirma y se sale hacia la pasarela', async
   const irA = vi.fn();
   abrir('/administrador/plan', { irA });
   fireEvent.click(await screen.findByRole('link', { name: 'Mejorar plan' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Anual · 2 meses gratis' }));
-  expect(screen.getByText('S/ 1,990')).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: 'Anual' }));
+  expect(screen.getByText('S/ 2,388')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Elegir Municipal' }));
   await screen.findByRole('heading', { name: 'Confirmar plan' });
   expect(screen.queryByRole('button', { name: 'Elegir Integral' })).toBeNull();
@@ -102,7 +102,7 @@ it('desde Mejorar plan se elige, se confirma y se sale hacia la pasarela', async
 it('un enlace con el plan elegido llega directo a la confirmación y se puede volver', async () => {
   abrir('/administrador/plan/elegir?plan=integral&periodo=anual');
   await screen.findByRole('button', { name: 'Ir a pagar' });
-  expect(screen.getByText('S/ 3,490')).toBeTruthy();
+  expect(screen.getByText('S/ 4,188')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Ver los demás planes' }));
   await screen.findByRole('button', { name: 'Elegir Municipal' });
 });
@@ -415,4 +415,12 @@ it('si la función sigue sin habilitarse, deja de reintentar y muestra el motivo
   expect((await screen.findByRole('alert')).textContent).toMatch(/no incluye esta función/);
   expect(servicios.configuracion).toHaveBeenCalledTimes(10);
   vi.useRealTimers();
+});
+
+it('el selector solo anuncia meses gratis si el año cuesta menos que doce mensualidades', () => {
+  const { rerender } = render(<SelectorPeriodo planes={PLANES} periodo="mensual" alCambiar={() => {}} />);
+  expect(screen.getByRole('button', { name: 'Anual' })).toBeTruthy();
+  const conDescuento = PLANES.map((plan) => ({ ...plan, precio_anual: plan.precio_mensual * 10 }));
+  rerender(<SelectorPeriodo planes={conDescuento} periodo="mensual" alCambiar={() => {}} />);
+  expect(screen.getByRole('button', { name: 'Anual · 2 meses gratis' })).toBeTruthy();
 });

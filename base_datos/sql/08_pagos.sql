@@ -10,11 +10,11 @@ DO $$ BEGIN
  END IF;
 END $$;
 
--- El precio anual equivale a diez meses (dos meses gratis). Es un dato: se cambia con un UPDATE.
+-- El precio anual equivale a doce mensualidades, sin descuento. Es un dato: se cambia con un UPDATE.
 ALTER TABLE uc_suscripciones.planes
   ADD COLUMN precio_anual NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (precio_anual >= 0);
-UPDATE uc_suscripciones.planes SET precio_anual = 1990 WHERE codigo = 'municipal';
-UPDATE uc_suscripciones.planes SET precio_anual = 3490 WHERE codigo = 'integral';
+UPDATE uc_suscripciones.planes SET precio_anual = 2388 WHERE codigo = 'municipal';
+UPDATE uc_suscripciones.planes SET precio_anual = 4188 WHERE codigo = 'integral';
 
 -- Sin fecha de vencimiento, el plan vigente no vence (caso de la instalación actual).
 ALTER TABLE uc_suscripciones.suscripcion
