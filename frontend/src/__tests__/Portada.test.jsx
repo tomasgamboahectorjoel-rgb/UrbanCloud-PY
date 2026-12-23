@@ -38,7 +38,7 @@ beforeEach(() => {
   sesion.cargando = false;
   planes.mockResolvedValue({ planes: [
     { codigo: 'municipal', nombre: 'Municipal', descripcion: 'Para la municipalidad.', precio_mensual: 199,
-      precio_anual: 1990, nivel_ia: 'intermedio', limites: { cuentas_internas: 25 }, funciones: {} },
+      precio_anual: 2388, nivel_ia: 'intermedio', limites: { cuentas_internas: 25 }, funciones: {} },
   ] });
 });
 
@@ -110,7 +110,7 @@ describe('planes dentro de la portada', () => {
     expect(screen.getByRole('link', { name: 'Planes' }).getAttribute('href')).toBe('#planes');
     expect(screen.getByText('S/ 199')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Anual/ }));
-    expect(screen.getByText('S/ 1,990')).toBeTruthy();
+    expect(screen.getByText('S/ 2,388')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Ver más detalles' }));
     expect(screen.getByRole('table')).toBeTruthy();

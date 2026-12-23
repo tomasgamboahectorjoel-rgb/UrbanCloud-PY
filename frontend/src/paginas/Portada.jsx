@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
-import { usarSesion } from '../contexto/Sesion';
+import { rutasPorRol, usarSesion } from '../contexto/Sesion';
 import { LogoMarca } from '../componentes/LogoMarca';
 import { destinoTrasEntrar } from '../utilidades/destino';
 import { SeccionPlanes } from './Planes';
 import '../estilos/portada.css';
 import '../estilos/portada-ajustes.css';
-import { TEXTO_PIE } from '../utilidades/version';
+import '../estilos/portada-instituciones.css';
+import { VERSION } from '../utilidades/version';
 
-const documentos = {
+export const documentos = {
   'Privacidad': (
     <>
       <p>UrbanCloud AI es una plataforma web para registrar y dar seguimiento a incidencias urbanas en Nuevo Chimbote.</p>
@@ -63,31 +64,53 @@ const documentos = {
   ),
 };
 
-const pasosRecorrido = [
-  ['01', '◎', 'Cuéntanos qué pasa', 'Describe el problema y añade una referencia que ayude a reconocer el lugar.', 'Comienza tu reporte'],
-  ['02', '⌕', 'Revisa casos cercanos', 'Si alguien ya reportó algo parecido, puedes conocer ese caso y seguir su avance. También puedes enviar el tuyo.', 'Antes de enviarlo'],
-  ['03', '✳', 'Añade una fotografía', 'Una imagen y la ubicación ayudan a mostrar con claridad lo que ocurre. La IA puede ayudar a organizar esa información.', 'Haz visible el problema'],
-  ['04', '↗', 'Sigue la atención', 'Una persona especializada revisará el reporte. Podrás consultar el estado y los avances registrados.', 'Consulta tu caso'],
-  ['05', '✓', 'Conoce el resultado', 'Revisa el historial, las notificaciones y cómo se atendió la incidencia. Si es necesario, puedes solicitar una revisión motivada después del cierre.', 'Mantente informado'],
+// Correo para pedir una demostración. Si se deja vacío, no se muestra el botón.
+const CORREO_CONTACTO = 'joeltomas1821@gmail.com';
+
+const beneficios = [
+  ['Reportes que llegan revisados', 'La IA valida la foto y la descripción de cada reporte y marca los casos dudosos para que una persona decida.'],
+  ['Seguimiento y auditoría completos', 'Cada acción queda registrada con su historial. El ciudadano consulta el avance y tu equipo responde con trazabilidad.'],
+  ['Ciudadanos sin costo', 'Tus vecinos reportan gratis y sin límite. La institución elige el plan según el tamaño de su equipo.'],
 ];
 
-/** Portada pública. Los diálogos de acceso (login, registro, recuperación) se muestran encima, como hijos. */
+const pasos = [
+  ['01', 'Reporta el ciudadano', 'Registra el problema con una foto y su ubicación desde su cuenta, sin costo.'],
+  ['02', 'Revisa la IA', 'Sugiere la categoría, calcula un porcentaje de confianza y marca los casos dudosos.'],
+  ['03', 'Valida el operador', 'Confirma la categoría, define prioridad y área, y atiende primero los casos marcados.'],
+  ['04', 'Atiende el equipo', 'El supervisor asigna a un técnico, con plazos y avisos de vencimiento.'],
+  ['05', 'Se valida el cierre', 'El supervisor valida el cierre. El ciudadano revisa el historial y puede pedir una revisión.'],
+];
+
+const respaldo = [
+  ['Dos nubes', 'Los servicios corren de forma independiente en Google Cloud y en AWS.'],
+  ['Monitoreo y alertas', 'Las alertas avisan por correo si un servicio empieza a fallar.'],
+  ['Recuperación definida', 'Hay un procedimiento documentado para respaldar y recuperar el sistema.'],
+];
+
+const enlaces = [['#problema', 'Beneficios'], ['#funciona', 'Cómo funciona'], ['#ia', 'La IA'], ['#planes', 'Planes'], ['#ciudadanos', 'Para ciudadanos']];
+
+/** Portada pública, pensada para quien contrata: una institución que evalúa UrbanCloud AI como servicio.
+ * Los diálogos de acceso (login, registro, recuperación) se muestran encima, como hijos. */
 export function Portada({ children }) {
   const navegar = useNavigate();
+  const { usuario } = usarSesion();
   const raiz = useRef(null);
   const barra = useRef(null);
-  const [menuAbierto, establecerMenuAbierto] = useState(false);
-  const [info, establecerInfo] = useState(null);
   const cerrarInfo = useRef(null);
   const origenInfo = useRef(null);
+  const [menuAbierto, establecerMenuAbierto] = useState(false);
+  const [info, establecerInfo] = useState(null);
 
   const { hash } = useLocation();
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView?.();
   }, [hash]);
 
-  const irLogin = () => navegar('/login');
-  const irRegistro = () => navegar('/registro');
+  useEffect(() => {
+    const anterior = document.title;
+    document.title = 'UrbanCloud AI · Plataforma de incidencias para municipalidades';
+    return () => { document.title = anterior; };
+  }, []);
 
   useEffect(() => {
     const elementos = raiz.current?.querySelectorAll('.lp-reveal') ?? [];
@@ -106,27 +129,9 @@ export function Portada({ children }) {
   }, []);
 
   useEffect(() => {
-    const reducido = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let pendiente = false;
-    function actualizar() {
-      barra.current?.classList.toggle('lp-scrolled', window.scrollY > 16);
-      const collage = raiz.current?.querySelector('.lp-collage');
-      if (!reducido && collage) {
-        const caja = collage.getBoundingClientRect();
-        const avance = Math.max(0, Math.min(1, -caja.top / (caja.height - window.innerHeight || 1)));
-        // En celular el recorrido vertical es corto: el movimiento se reduce para que las tarjetas no salgan de la escena.
-        const escala = typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches ? 0.35 : 1;
-        collage.querySelectorAll('[data-parallax]').forEach((el) => {
-          el.style.translate = `0 ${(avance - 0.5) * Number(el.dataset.parallax) * 2 * escala}px`;
-        });
-      }
-      pendiente = false;
-    }
-    function alDesplazar() {
-      if (!pendiente) { pendiente = true; requestAnimationFrame(actualizar); }
-    }
+    function alDesplazar() { barra.current?.classList.toggle('lp-scrolled', window.scrollY > 16); }
     window.addEventListener('scroll', alDesplazar, { passive: true });
-    actualizar();
+    alDesplazar();
     return () => window.removeEventListener('scroll', alDesplazar);
   }, []);
 
@@ -134,7 +139,9 @@ export function Portada({ children }) {
     if (!info) return undefined;
     document.body.style.overflow = 'hidden';
     cerrarInfo.current?.focus();
-    return () => { document.body.style.overflow = ''; };
+    function alTeclear(evento) { if (evento.key === 'Escape') cerrar(); }
+    window.addEventListener('keydown', alTeclear);
+    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', alTeclear); };
   }, [info]);
 
   function abrirInfo(titulo) {
@@ -147,12 +154,12 @@ export function Portada({ children }) {
     origenInfo.current?.focus?.();
   }
 
-  useEffect(() => {
-    if (!info) return undefined;
-    function alTeclear(evento) { if (evento.key === 'Escape') cerrar(); }
-    window.addEventListener('keydown', alTeclear);
-    return () => window.removeEventListener('keydown', alTeclear);
-  }, [info]);
+  const irLogin = () => navegar('/login');
+  const irRegistro = () => navegar('/registro');
+  const irPanel = () => navegar(rutasPorRol[usuario?.rol] || '/');
+  const correo = CORREO_CONTACTO
+    ? <a className="lp-btn lp-btn-light" href={`mailto:${CORREO_CONTACTO}?subject=Quiero%20conocer%20UrbanCloud%20AI`}>Escribir al equipo</a>
+    : null;
 
   return (
     <div className="lp-root" ref={raiz}>
@@ -160,12 +167,14 @@ export function Portada({ children }) {
         <div className="lp-wrap lp-nav">
           <a className="lp-brand" href="#inicio"><LogoMarca alt="Logo UrbanCloud AI" /><span>UrbanCloud <span>AI</span></span></a>
           <nav className={`lp-navlinks${menuAbierto ? ' lp-open' : ''}`} aria-label="Navegación principal">
-            {[['#donde', 'Dónde puedes utilizarlo'], ['#recorrido', 'Cómo se atiende'], ['#ia', 'Cómo ayuda la IA'], ['#planes', 'Planes']].map(([destino, texto]) =>
+            {enlaces.map(([destino, texto]) =>
               <a key={destino} href={destino} onClick={() => establecerMenuAbierto(false)}>{texto}</a>)}
           </nav>
           <div className="lp-navright">
-            <button type="button" className="lp-text-btn" onClick={irLogin}>Iniciar sesión</button>
-            <button type="button" className="lp-btn lp-btn-dark" onClick={irRegistro}>Crear cuenta <span aria-hidden="true">↗</span></button>
+            {usuario
+              ? <button type="button" className="lp-text-btn" onClick={irPanel}>Ir a mi panel</button>
+              : <button type="button" className="lp-text-btn" onClick={irLogin}>Iniciar sesión</button>}
+            <a className="lp-btn lp-btn-dark" href="#planes">Ver planes <span aria-hidden="true">↗</span></a>
             <button type="button" className="lp-menu" aria-label="Abrir menú" aria-expanded={menuAbierto}
               onClick={() => establecerMenuAbierto(!menuAbierto)}>☰</button>
           </div>
@@ -176,126 +185,121 @@ export function Portada({ children }) {
         <section className="lp-hero" id="inicio">
           <div className="lp-wrap">
             <LogoMarca className="lp-hero-logo" />
-            <h1>¿Ves basura acumulada<br /><em>en tu barrio?</em></h1>
-            <p className="lp-hero-copy">Repórtala con una foto y su ubicación. Consulta el avance mientras el equipo responsable revisa y atiende el caso.</p>
+            <h1>Atiende los reportes<br />de tu distrito <em>con IA y con control humano.</em></h1>
+            <p className="lp-hero-copy">UrbanCloud AI recibe cada reporte con foto y ubicación, la IA lo revisa y marca los casos dudosos, y tu equipo los atiende con seguimiento completo.</p>
             <div className="lp-hero-actions">
-              <button type="button" className="lp-btn lp-btn-blue" onClick={irRegistro}>Crear una cuenta <span aria-hidden="true">→</span></button>
-              <button type="button" className="lp-btn lp-btn-light" onClick={irLogin}>Iniciar sesión</button>
+              <a className="lp-btn lp-btn-blue" href="#planes">Ver planes <span aria-hidden="true">→</span></a>
+              <button type="button" className="lp-btn lp-btn-light" onClick={irRegistro}>Probar como ciudadano</button>
             </div>
-            <p className="lp-hero-note">Cada caso queda registrado para que puedas consultar su avance.</p>
+            <p className="lp-hero-note">Los ciudadanos usan el servicio sin costo.</p>
           </div>
           <div className="lp-hero-stage">
             <div className="lp-stage-grid" />
-            <span className="lp-stage-label">Una ciudad que se observa y se cuida</span>
+            <span className="lp-stage-label">Atención ordenada, caso por caso</span>
             <img className="lp-stage-photo" src="/ejemplo-incidencia.jpg" alt="Residuos acumulados frente a un parque de Nuevo Chimbote" />
-            <span className="lp-photo-tag">EJEMPLO DE INCIDENCIA</span>
+            <span className="lp-photo-tag">EJEMPLO ILUSTRATIVO</span>
             <article className="lp-incident-card">
-              <div className="lp-incident-kicker"><span>Reporte de incidencia</span><span>Nuevo Chimbote</span></div>
+              <div className="lp-incident-kicker"><span>Reporte recibido</span><span>Nuevo Chimbote</span></div>
               <h2>Acumulación de residuos</h2>
-              <p>Una imagen ayuda a describir el problema y orientar su ubicación.</p>
-              <div className="lp-incident-bottom"><span><i className="lp-mini-dot" /> Un problema de nuestro entorno que podemos reportar</span></div>
+              <p>La IA sugiere la categoría y calcula su nivel de confianza.</p>
+              <div className="lp-incident-bottom"><span className="pi-chip">Confianza 41 % · En revisión</span></div>
             </article>
           </div>
         </section>
 
-        <section className="lp-intro">
-          <div className="lp-wrap lp-reveal"><p>Del problema que ves en la calle <span>al caso que puedes seguir.</span></p></div>
-        </section>
-
-        <section className="lp-collage" aria-label="UrbanCloud AI conecta evidencia y seguimiento">
-          <div className="lp-collage-inner">
-            <LogoMarca className="lp-collage-logo" alt="UrbanCloud AI" />
-            <div className="lp-float-card lp-float-one" data-parallax="-65"><img src="/ejemplo-incidencia.jpg" alt="Basura acumulada en la vía pública" /></div>
-            <div className="lp-float-card lp-float-two" data-parallax="55"><b>01 · OBSERVA</b>¿Ves basura acumulada en tu barrio?</div>
-            <div className="lp-float-card lp-float-three" data-parallax="75"><strong>Fotografía adjunta</strong><span>Una imagen ayuda a describir el problema.</span></div>
-            <div className="lp-float-card lp-float-four" data-parallax="-55"><b>02 · DA SEGUIMIENTO</b>Cada caso queda registrado para que puedas consultar su avance.</div>
-            <span className="lp-collage-caption">Desplázate para conocer el proceso ↓</span>
-          </div>
-        </section>
-
-        <section className="lp-section lp-availability" id="donde">
-          <div className="lp-wrap lp-availability-grid">
-            <div className="lp-reveal">
-              <span className="lp-eyebrow">Dónde puedes utilizarlo</span>
-              <h2>Nuevo<br />Chimbote.</h2>
-              <p>Si encuentras basura acumulada en tu barrio o en una calle de la ciudad, puedes registrarla con una fotografía y su ubicación. UrbanCloud AI te permite consultar el avance de tu reporte desde un mismo lugar.</p>
-              <button type="button" className="lp-btn lp-btn-blue" onClick={irRegistro}>Crear una cuenta <span aria-hidden="true">→</span></button>
-            </div>
-            <div className="lp-availability-card lp-reveal">
-              <div className="lp-availability-top"><span>NUESTRA ZONA</span><span className="lp-mini-dot" /></div>
-              <div className="lp-availability-place">Nuevo Chimbote <span>↗</span></div>
-              <p>Observa tu entorno. Comparte la evidencia. Sigue tu caso.</p>
-            </div>
-          </div>
-        </section>
-
-        <section className="lp-section lp-journey" id="recorrido">
+        <section className="lp-section" id="problema">
           <div className="lp-wrap">
             <div className="lp-section-head lp-reveal">
-              <span className="lp-eyebrow">Del reporte a la atención</span>
-              <h2>Reportar lo que ves puede ser muy sencillo.</h2>
-              <p>Comparte el problema con una foto y su ubicación. Después podrás consultar cómo avanza la atención de tu caso.</p>
+              <span className="lp-eyebrow">Por qué UrbanCloud AI</span>
+              <h2>Menos reportes falsos, más control sobre cada caso.</h2>
+              <p>Un servicio listo para que tu municipalidad reciba, revise y atienda las incidencias de sus vecinos.</p>
             </div>
-            <div className="lp-flow-grid">
-              {pasosRecorrido.map(([numero, icono, titulo, texto, nota]) => (
-                <article className="lp-flow-card lp-reveal" key={numero}>
-                  <span className="lp-flow-number">{numero}</span>
-                  <div className="lp-flow-icon" aria-hidden="true">{icono}</div>
-                  <h3>{titulo}</h3>
-                  <p>{texto}</p>
-                  <small>{nota}</small>
-                </article>
-              ))}
+            <div className="pi-grid3">
+              {beneficios.map(([titulo, texto]) => <article className="pi-card lp-reveal" key={titulo}>
+                <h3>{titulo}</h3><p>{texto}</p></article>)}
             </div>
           </div>
         </section>
 
-        <section className="lp-section lp-example">
-          <div className="lp-wrap lp-example-grid">
-            <div className="lp-example-photo lp-reveal">
-              <img src="/ejemplo-incidencia.jpg" alt="Fotografía referencial de residuos acumulados en Nuevo Chimbote" />
-              <span>Ejemplo de incidencia · Nuevo Chimbote</span>
-            </div>
-            <div className="lp-example-copy lp-reveal">
-              <span className="lp-eyebrow">La evidencia da contexto</span>
-              <h2>Una foto puede iniciar el cambio.</h2>
-              <p>Acumulación de residuos</p>
-              <p>Una imagen ayuda a describir el problema y orientar su ubicación.</p>
-              <div className="lp-case-note"><i /><span>Casos como este se repiten en Nuevo Chimbote. Reportarlos ayuda a visibilizar el problema y dar seguimiento a su atención.</span></div>
-            </div>
-          </div>
-        </section>
-
-        <section className="lp-section lp-review" id="ia">
+        <section className="lp-section pi-alt" id="funciona">
           <div className="lp-wrap">
-            <span className="lp-eyebrow">Cómo ayuda la IA</span>
-            <h2 className="lp-reveal">Tu fotografía ayuda a contar lo que sucede.</h2>
-            <p className="lp-review-lead lp-reveal">Al adjuntar una foto y describir la incidencia, la inteligencia artificial ayuda a identificar el tipo de problema y a organizar la información de tu reporte. Así resulta más fácil comprender lo que ocurre y darle seguimiento.</p>
-            <div className="lp-review-grid">
-              <div className="lp-review-card lp-reveal"><strong>Una ayuda para entender la imagen.</strong><br />La IA puede sugerir una categoría y señalar si el caso necesita más atención. Sus sugerencias se revisan y pueden corregirse.</div>
-              <div className="lp-review-card lp-reveal"><strong>Una persona atiende el caso.</strong><br />Una persona especializada revisará tu reporte y la evidencia antes de continuar con la atención. Podrás consultar los avances y, después del cierre, solicitar una revisión motivada si es necesario.</div>
+            <div className="lp-section-head lp-reveal">
+              <span className="lp-eyebrow">Cómo funciona</span>
+              <h2>Del reporte del vecino al cierre validado.</h2>
+              <p>Cada paso tiene un responsable y deja su registro.</p>
+            </div>
+            <ol className="pi-steps">
+              {pasos.map(([numero, titulo, texto]) => <li className="pi-step lp-reveal" key={numero}>
+                <span className="pi-step-num">{numero}</span><h3>{titulo}</h3><p>{texto}</p></li>)}
+            </ol>
+          </div>
+        </section>
+
+        <section className="lp-section" id="ia">
+          <div className="lp-wrap pi-ia">
+            <div className="lp-reveal">
+              <span className="lp-eyebrow">La IA con revisión humana</span>
+              <h2>La IA propone, una persona decide.</h2>
+              <p className="pi-lead">Cada reporte pasa por la IA, que sugiere la categoría y da un porcentaje de confianza. Si ese porcentaje queda bajo el umbral que fija tu institución, el caso se marca en rojo para que el operador lo revise antes de continuar.</p>
+              <ul className="pi-lista">
+                <li>El umbral lo configura el administrador de la institución.</li>
+                <li>El operador ve la marca en su lista, sin buscar.</li>
+                <li>La confianza queda guardada en el historial del caso.</li>
+              </ul>
+            </div>
+            <div className="pi-mock lp-reveal" role="img" aria-label="Ejemplo ilustrativo de la lista del operador con un caso en revisión">
+              <div className="pi-mock-fila"><span>Acumulación de residuos</span><strong>92 %</strong><em className="pi-ok">Sigue su curso</em></div>
+              <div className="pi-mock-fila pi-alerta"><span>Acumulación de residuos</span><strong>41 %</strong><em>En revisión</em></div>
+              <p className="pi-mock-nota">Ejemplo ilustrativo con un umbral de 70 %.</p>
             </div>
           </div>
         </section>
 
-        <section className="lp-section lp-planes" id="planes" aria-labelledby="lp-planes-titulo">
+        <section className="lp-section lp-planes pi-planes" id="planes" aria-labelledby="pi-planes-titulo">
           <div className="lp-wrap">
             <div className="lp-section-head lp-reveal">
               <span className="lp-eyebrow">Planes para instituciones</span>
-              <h2 id="lp-planes-titulo">Un plan para cada equipo.</h2>
-              <p>La municipalidad elige su plan. Los ciudadanos usan UrbanCloud AI siempre sin costo y la IA revisa todos los reportes en cualquiera de ellos.</p>
+              <h2 id="pi-planes-titulo">Elige el plan de tu equipo.</h2>
+              <p>Empieza sin costo con el plan Básico y cambia de plan cuando tu equipo lo necesite. Los ciudadanos nunca pagan y la IA revisa todos los reportes en cualquiera de ellos.</p>
             </div>
             <SeccionPlanes />
           </div>
         </section>
 
-        <section className="lp-closing">
-          <div className="lp-wrap lp-reveal">
-            <h2>¿Tienes una incidencia que reportar?</h2>
-            <p>Regístrala con evidencia y consulta cómo avanza su atención.</p>
-            <div className="lp-closing-actions">
-              <button type="button" className="lp-btn lp-btn-blue" onClick={irRegistro}>Crear una cuenta</button>
+        <section className="lp-section pi-alt" id="respaldo">
+          <div className="lp-wrap">
+            <div className="lp-section-head lp-reveal">
+              <span className="lp-eyebrow">Confianza</span>
+              <h2>Un servicio que no depende de un solo lugar.</h2>
+            </div>
+            <div className="pi-grid3">
+              {respaldo.map(([titulo, texto]) => <article className="pi-card lp-reveal" key={titulo}>
+                <h3>{titulo}</h3><p>{texto}</p></article>)}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-section" id="ciudadanos">
+          <div className="lp-wrap pi-ciudadanos">
+            <div className="lp-reveal">
+              <span className="lp-eyebrow">Para tus vecinos</span>
+              <h2>Siempre sin costo para el ciudadano.</h2>
+              <p className="pi-lead">Reporta con una foto y su ubicación, y consulta el avance del caso desde un mismo lugar. Disponible hoy en Nuevo Chimbote.</p>
+            </div>
+            {!usuario && <div className="pi-acciones lp-reveal">
+              <button type="button" className="lp-btn lp-btn-blue" onClick={irRegistro}>Crear una cuenta ciudadana <span aria-hidden="true">→</span></button>
               <button type="button" className="lp-btn lp-btn-light" onClick={irLogin}>Iniciar sesión</button>
+            </div>}
+          </div>
+        </section>
+
+        <section className="lp-closing" id="contacto">
+          <div className="lp-wrap lp-reveal">
+            <h2>Lleva UrbanCloud AI a tu municipalidad.</h2>
+            <p>Elige un plan y empieza, o coordina una demostración con el equipo.</p>
+            <div className="lp-closing-actions">
+              <a className="lp-btn lp-btn-blue" href="#planes">Ver planes</a>
+              {correo}
             </div>
           </div>
         </section>
@@ -307,23 +311,23 @@ export function Portada({ children }) {
             <div className="lp-footer-brand">
               <a className="lp-brand" href="#inicio"><LogoMarca /><span>UrbanCloud <span>AI</span></span></a>
               <p>Registro, atención y seguimiento de incidencias urbanas.</p>
-              <p>Proyecto UrbanCloud AI · Nuevo Chimbote</p>
+              <p>Servicio para municipalidades · Nuevo Chimbote</p>
             </div>
             <nav className="lp-footer-links" aria-label="Información del servicio">
               {Object.keys(documentos).map((titulo) =>
                 <button type="button" key={titulo} onClick={() => abrirInfo(titulo)}>{titulo}</button>)}
             </nav>
           </div>
-          <div className="lp-footer-bottom"><span>{TEXTO_PIE}</span><span>Servicio de reporte y seguimiento</span></div>
+          <div className="lp-footer-bottom"><span>{`© 2026 UrbanCloud AI · v${VERSION}`}</span><span>Servicio de atención de incidencias</span></div>
         </div>
       </footer>
 
       {info && (
         <div className="lp-overlay lp-open" onClick={(evento) => { if (evento.target === evento.currentTarget) cerrar(); }}>
-          <section className="lp-dialog lp-legal-dialog" role="dialog" aria-modal="true" aria-labelledby="lp-info-titulo">
+          <section className="lp-dialog lp-legal-dialog" role="dialog" aria-modal="true" aria-labelledby="pi-info-titulo">
             <button type="button" className="lp-close" aria-label="Cerrar" ref={cerrarInfo} onClick={cerrar}>×</button>
             <div className="lp-dialog-brand"><LogoMarca /><span>UrbanCloud AI</span></div>
-            <h2 id="lp-info-titulo">{info === 'Privacidad' ? 'Política de privacidad' : info}</h2>
+            <h2 id="pi-info-titulo">{info === 'Privacidad' ? 'Política de privacidad' : info}</h2>
             <div className="lp-legal-content">{documentos[info]}</div>
             <div className="lp-legal-bottom"><button type="button" className="lp-btn lp-btn-dark" onClick={cerrar}>Cerrar</button></div>
           </section>

@@ -19,11 +19,11 @@ describe('versión del sistema', () => {
     expect(VERSION).toMatch(/^\d+\.\d+\.\d+/);
   });
 
-  it('el pie de la portada muestra el año, el tipo de proyecto y la versión', () => {
+  it('el pie de la portada y el del sistema muestran el año y la versión', () => {
     render(<MemoryRouter initialEntries={['/']}><Routes>
       <Route element={<LayoutPortada />}><Route path="/" element={null} /></Route>
     </Routes></MemoryRouter>);
     expect(TEXTO_PIE).toBe(`© 2026 UrbanCloud AI · Proyecto académico · v${paquete.version}`);
-    expect(screen.getByText(TEXTO_PIE)).toBeTruthy();
+    expect(screen.getByText(`© 2026 UrbanCloud AI · v${paquete.version}`)).toBeTruthy();
   });
 });

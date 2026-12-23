@@ -78,9 +78,9 @@ it('la constancia indica a qué institución corresponde', async () => {
 });
 
 it('la vista de información muestra solo los datos que la institución completó y permite volver', async () => {
-  render(<MemoryRouter initialEntries={['/inicio', '/institucion']} initialIndex={1}>
+  render(<MemoryRouter initialEntries={['/', '/institucion']} initialIndex={1}>
     <ProveedorInstitucion><Routes>
-      <Route path="/inicio" element={<p>Pantalla anterior</p>} />
+      <Route path="/" element={<p>Pantalla anterior</p>} />
       <Route path="/institucion" element={<InformacionInstitucion />} />
     </Routes></ProveedorInstitucion></MemoryRouter>);
   expect(await screen.findByText('Información de la institución')).toBeTruthy();
